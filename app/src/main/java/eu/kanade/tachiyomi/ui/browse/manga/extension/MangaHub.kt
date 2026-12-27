@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.browse.manga.extension
 
+import android.app.Application
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -35,6 +36,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -63,6 +65,8 @@ import eu.kanade.tachiyomi.extension.manga.MangaExtensionManager
 import eu.kanade.tachiyomi.extension.manga.api.repoBase
 import eu.kanade.tachiyomi.extension.manga.model.MangaExtension
 import eu.kanade.tachiyomi.extension.manga.model.MangaLoadFailure
+import eu.kanade.tachiyomi.extension.manga.util.MangaExtensionLoader
+import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.ui.browse.anime.extension.HubBar
 import eu.kanade.tachiyomi.ui.browse.anime.extension.HubEmpty
 import eu.kanade.tachiyomi.ui.browse.anime.extension.HubInstall
@@ -76,7 +80,16 @@ import eu.kanade.tachiyomi.ui.browse.anime.extension.HubUntrustedBanner
 import eu.kanade.tachiyomi.ui.browse.anime.extension.HubUntrustedRow
 import eu.kanade.tachiyomi.ui.browse.anime.extension.formatExtensionDisplayName
 import eu.kanade.tachiyomi.ui.browse.anime.extension.openAppSettings
+import eu.kanade.tachiyomi.ui.browse.extension.recommender.ExtensionStoreScanner
+import eu.kanade.tachiyomi.ui.browse.extension.recommender.RecommendationActionState
+import eu.kanade.tachiyomi.ui.browse.extension.recommender.RecommendedExtension
+import eu.kanade.tachiyomi.ui.browse.extension.recommender.StoreRecommendationsCard
+import eu.kanade.tachiyomi.ui.browse.extension.recommender.SuggestBestChip
+import eu.kanade.tachiyomi.ui.browse.extension.recommender.formatRecommendationSummary
+import eu.kanade.tachiyomi.ui.browse.extension.recommender.toCandidate
+import eu.kanade.tachiyomi.ui.entries.AdaptiveSourceRanker
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import mihon.domain.extensionrepo.manga.repository.MangaExtensionRepoRepository
 import mihon.domain.extensionrepo.model.ExtensionRepo
@@ -117,6 +130,84 @@ internal fun MangaHub(navigateUp: () -> Unit, mediaTabs: @Composable () -> Unit)
     var managingInstalled by remember { mutableStateOf<MangaExtension.Installed?>(null) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
+    var isScanningRecommendations by remember { mutableStateOf(false) }
+    var scannedStoreName by remember { mutableStateOf<String?>(null) }
+    var recommendedExtensions by remember { mutableStateOf<List<RecommendedExtension>>(emptyList()) }
+    var recommendationSummary by remember { mutableStateOf<String?>(null) }
+    var scanJob by remember { mutableStateOf<Job?>(null) }
+    val storeScanner = remember {
+        runCatching {
+            ExtensionStoreScanner.create(
+                context = Injekt.get<Application>(),
+                networkHelper = Injekt.get<NetworkHelper>(),
+            )
+        }.getOrNull()
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            scanJob?.cancel()
+            scanJob = null
+        }
+    }
+
+    fun cancelRecommendationScan() {
+        scanJob?.cancel()
+        scanJob = null
+        isScanningRecommendations = false
+    }
+
+    fun dismissRecommendations() {
+        cancelRecommendationScan()
+        scannedStoreName = null
+        recommendedExtensions = emptyList()
+        recommendationSummary = null
+    }
+
+    fun scanMangaRecommendations(targetRepoUrl: String? = null, storeLabel: String? = null) {
+        val scanner = storeScanner ?: return
+        cancelRecommendationScan()
+        scanJob = scope.launch {
+            isScanningRecommendations = true
+            scannedStoreName = storeLabel
+            recommendedExtensions = emptyList()
+            recommendationSummary = null
+            try {
+                val currentAvailable = manager.availableExtensionsFlow.value
+                val targetAvailable = if (targetRepoUrl != null) {
+                    currentAvailable.filter { it.repoUrl == targetRepoUrl }
+                } else {
+                    currentAvailable
+                }
+                val installedPkgs = manager.versions.value.keys
+                val enabledLanguages = runCatching { preferences.mangaLanguages().get() }
+                    .getOrDefault(emptySet())
+                val showNsfw = runCatching { preferences.showNsfwSource().get() }
+                    .getOrDefault(true)
+                val manualStats = runCatching { preferences.getMangaSourceSelectionStats() }
+                    .getOrDefault(emptyMap())
+                val usageStats = AdaptiveSourceRanker.mergeUsageStats(emptyList(), manualStats)
+
+                val results = scanner.scan(
+                    candidates = targetAvailable.map { it.toCandidate() },
+                    installedPkgNames = installedPkgs,
+                    enabledLanguages = enabledLanguages,
+                    showNsfwSource = showNsfw,
+                    supportsLibVersion = MangaExtensionLoader::supportsLibraryVersion,
+                    latestSupportedLibVersion = MangaExtensionLoader.LIB_VERSION_MAX,
+                    usageStats = usageStats,
+                )
+                isScanningRecommendations = false
+                recommendedExtensions = results
+                recommendationSummary = formatRecommendationSummary(results)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                isScanningRecommendations = false
+                recommendationSummary = "Could not scan extensions right now."
+            }
+        }
+    }
 
     fun perform(action: suspend () -> Unit) {
         if (busy) return
@@ -158,6 +249,7 @@ internal fun MangaHub(navigateUp: () -> Unit, mediaTabs: @Composable () -> Unit)
     val filteredUntrusted = unknown.filter {
         language.isEmpty() && (it.name.contains(query, true) || it.pkgName.contains(query, true))
     }.sortedBy { formatExtensionDisplayName(it.name, it.pkgName).lowercase() }
+    val availableByPkg = remember(available) { available.associateBy { it.pkgName } }
     val filteredAvailable = available.filterNot { it.pkgName in versions }.filter {
         (language.isEmpty() || language in it.languages()) &&
             (it.name.contains(query, true) || it.pkgName.contains(query, true))
@@ -593,6 +685,58 @@ internal fun MangaHub(navigateUp: () -> Unit, mediaTabs: @Composable () -> Unit)
                         }
                     }
                     1 -> {
+                        if (available.isNotEmpty()) {
+                            item(key = "manga_suggest_best_row") {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = 10.dp),
+                                    horizontalArrangement = Arrangement.Start,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    SuggestBestChip(
+                                        hasRecommendations = recommendedExtensions.isNotEmpty(),
+                                        isScanning = isScanningRecommendations,
+                                        onClick = { scanMangaRecommendations() },
+                                    )
+                                }
+                            }
+                        }
+                        if (isScanningRecommendations ||
+                            recommendedExtensions.isNotEmpty() ||
+                            !recommendationSummary.isNullOrBlank()
+                        ) {
+                            item(key = "manga_store_recommendations_card") {
+                                StoreRecommendationsCard(
+                                    title = scannedStoreName?.let { "Recommended from $it" }
+                                        ?: "Recommended extensions",
+                                    scanningMessage = "Scanning store for best manga extensions…",
+                                    isScanning = isScanningRecommendations,
+                                    summary = recommendationSummary,
+                                    recommendations = recommendedExtensions,
+                                    actionStateFor = { pkgName ->
+                                        val ext = availableByPkg[pkgName]
+                                        when {
+                                            pkgName in versions -> RecommendationActionState.Installed
+                                            ext != null &&
+                                                !MangaExtensionLoader.supportsLibraryVersion(
+                                                    ext.libVersion,
+                                                ) ->
+                                                RecommendationActionState.Incompatible
+                                            installing == pkgName -> RecommendationActionState.Installing()
+                                            else -> RecommendationActionState.Idle
+                                        }
+                                    },
+                                    onInstall = { rec ->
+                                        availableByPkg[rec.candidate.pkgName]?.let(::install)
+                                    },
+                                    onCancel = ::cancelRecommendationScan,
+                                    onDismiss = ::dismissRecommendations,
+                                    onRescan = { scanMangaRecommendations() },
+                                    installEnabled = !busy,
+                                )
+                            }
+                        }
                         if (ready && !busy && filteredAvailable.isEmpty()) {
                             item {
                                 HubEmpty(1, query.isNotBlank() || language.isNotEmpty()) {
@@ -698,6 +842,7 @@ internal fun MangaHub(navigateUp: () -> Unit, mediaTabs: @Composable () -> Unit)
             isDestructive = true,
             onConfirm = {
                 removing = null
+                dismissRecommendations()
                 perform {
                     manager.approveRepo(repo, false)
                     repos.deleteRepo(repo.baseUrl)
@@ -734,6 +879,9 @@ internal fun MangaHub(navigateUp: () -> Unit, mediaTabs: @Composable () -> Unit)
                     manager.approveRepo(repo, true)
                     index = ""
                     refresh()
+                    section = 1
+                    language = ""
+                    scanMangaRecommendations(targetRepoUrl = repo.baseUrl, storeLabel = repo.name)
                 }
             },
         )

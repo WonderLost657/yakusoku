@@ -84,6 +84,7 @@ fun ExtensionStoreSetupStep(
     val scope = rememberCoroutineScope()
     var customUrlText by remember { mutableStateOf("") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var storeAddedHint by remember { mutableStateOf<String?>(null) }
     var isAdding by remember { mutableStateOf(false) }
 
     fun addRepositoryUrl(url: String) {
@@ -109,6 +110,14 @@ fun ExtensionStoreSetupStep(
                 result.getOrThrow()
                 updateAnimeExtensionStores()
                 extensionManager.findAvailableExtensions()
+                val addedCount = extensionManager.availableExtensionsFlow.value.count {
+                    it.store.indexUrl.equals(trimmed, ignoreCase = true)
+                }
+                storeAddedHint = if (addedCount > 0) {
+                    "Store added ($addedCount available) — open Extension Hub to see top recommended extensions."
+                } else {
+                    "Store added — open Extension Hub to see top recommended extensions."
+                }
                 customUrlText = ""
             } catch (e: Exception) {
                 errorMessage = e.message ?: "Failed to add repository."
@@ -378,9 +387,10 @@ fun ExtensionStoreSetupStep(
             )
 
             Text(
-                text = "Extension stores are optional. You can configure repositories later in Settings.",
+                text = storeAddedHint
+                    ?: "Extension stores are optional. You can configure repositories later in Settings.",
                 style = CinematicTokens.BodySmallStyle,
-                color = CinematicTokens.TextSecondary,
+                color = if (storeAddedHint != null) CinematicTokens.AccentGold else CinematicTokens.TextSecondary,
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .fillMaxWidth()

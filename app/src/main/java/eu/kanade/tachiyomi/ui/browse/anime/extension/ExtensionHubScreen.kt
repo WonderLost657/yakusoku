@@ -97,6 +97,10 @@ import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.extension.InstallStep
 import eu.kanade.tachiyomi.extension.anime.model.AnimeExtension
 import eu.kanade.tachiyomi.extension.anime.util.AnimeExtensionLoader
+import eu.kanade.tachiyomi.ui.browse.extension.recommender.RecommendationActionState
+import eu.kanade.tachiyomi.ui.browse.extension.recommender.RecommendedExtension
+import eu.kanade.tachiyomi.ui.browse.extension.recommender.StoreRecommendationsCard
+import eu.kanade.tachiyomi.ui.browse.extension.recommender.SuggestBestChip
 import eu.kanade.tachiyomi.ui.browse.manga.extension.MangaHub
 import logcat.LogPriority
 import mihon.domain.extension.anime.model.AnimeExtensionStore
@@ -261,10 +265,18 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
                         )
                         1 -> DiscoverTabContent(
                             available = available.filter { language.isEmpty() || it.lang == language },
+                            allAvailable = available,
                             installed = state.installedExtensions.map { it.pkgName }.toSet(),
                             installSteps = state.installSteps,
                             searchQuery = searchQuery,
+                            isScanningRecommendations = state.isScanningRecommendations,
+                            scannedStoreName = state.scannedStoreName,
+                            recommendedExtensions = state.recommendedExtensions,
+                            recommendationSummary = state.recommendationSummary,
                             onInstall = screenModel::installExtension,
+                            onScanBest = screenModel::scanAllStoresForRecommendations,
+                            onCancelScan = screenModel::cancelRecommendationScan,
+                            onDismissRecommendations = screenModel::dismissRecommendations,
                             onNavigateToRepositories = { screenModel.selectTab(3) },
                         )
                         2 -> UpdatesTabContent(
@@ -507,12 +519,21 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
     @Composable
     private fun DiscoverTabContent(
         available: List<AnimeExtension.Available>,
+        allAvailable: List<AnimeExtension.Available>,
         installed: Set<String>,
         installSteps: Map<String, InstallStep>,
         searchQuery: String,
+        isScanningRecommendations: Boolean,
+        scannedStoreName: String?,
+        recommendedExtensions: List<RecommendedExtension>,
+        recommendationSummary: String?,
         onInstall: (AnimeExtension.Available) -> Unit,
+        onScanBest: () -> Unit,
+        onCancelScan: () -> Unit,
+        onDismissRecommendations: () -> Unit,
         onNavigateToRepositories: () -> Unit,
     ) {
+        val availableByPkg = remember(allAvailable) { allAvailable.associateBy { it.pkgName } }
         val filteredAvailable = remember(available, searchQuery) {
             if (searchQuery.isBlank()) {
                 available
@@ -530,6 +551,57 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(horizontal = CinematicTokens.OuterMarginPhone, vertical = 14.dp),
         ) {
+            if (allAvailable.isNotEmpty()) {
+                item(key = "anime_suggest_best_row") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 10.dp),
+                        horizontalArrangement = Arrangement.Start,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        SuggestBestChip(
+                            hasRecommendations = recommendedExtensions.isNotEmpty(),
+                            isScanning = isScanningRecommendations,
+                            onClick = onScanBest,
+                        )
+                    }
+                }
+            }
+
+            if (isScanningRecommendations ||
+                recommendedExtensions.isNotEmpty() ||
+                !recommendationSummary.isNullOrBlank()
+            ) {
+                item(key = "anime_store_recommendations_card") {
+                    StoreRecommendationsCard(
+                        title = scannedStoreName?.let { "Recommended from $it" } ?: "Recommended extensions",
+                        scanningMessage = "Scanning store for best anime extensions…",
+                        isScanning = isScanningRecommendations,
+                        summary = recommendationSummary,
+                        recommendations = recommendedExtensions,
+                        actionStateFor = { pkgName ->
+                            val step = installSteps[pkgName]
+                            val ext = availableByPkg[pkgName]
+                            when {
+                                pkgName in installed -> RecommendationActionState.Installed
+                                ext != null && !AnimeExtensionLoader.supportsLibraryVersion(ext.libVersion) ->
+                                    RecommendationActionState.Incompatible
+                                step != null && !step.isCompleted() ->
+                                    RecommendationActionState.Installing(label = step.name)
+                                else -> RecommendationActionState.Idle
+                            }
+                        },
+                        onInstall = { rec ->
+                            availableByPkg[rec.candidate.pkgName]?.let(onInstall)
+                        },
+                        onCancel = onCancelScan,
+                        onDismiss = onDismissRecommendations,
+                        onRescan = onScanBest,
+                    )
+                }
+            }
+
             if (filteredAvailable.isEmpty()) {
                 item { HubEmpty(1, searchQuery.isNotBlank(), onNavigateToRepositories) }
             } else {

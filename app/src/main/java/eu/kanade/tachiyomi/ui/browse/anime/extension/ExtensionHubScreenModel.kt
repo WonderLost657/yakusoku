@@ -16,6 +16,7 @@
 
 package eu.kanade.tachiyomi.ui.browse.anime.extension
 
+import android.app.Application
 import androidx.compose.runtime.Immutable
 import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
@@ -24,7 +25,17 @@ import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.extension.InstallStep
 import eu.kanade.tachiyomi.extension.anime.AnimeExtensionManager
 import eu.kanade.tachiyomi.extension.anime.model.AnimeExtension
+import eu.kanade.tachiyomi.extension.anime.util.AnimeExtensionLoader
+import eu.kanade.tachiyomi.network.NetworkHelper
+import eu.kanade.tachiyomi.ui.browse.extension.recommender.ExtensionStoreScanner
+import eu.kanade.tachiyomi.ui.browse.extension.recommender.RecommendedExtension
+import eu.kanade.tachiyomi.ui.browse.extension.recommender.formatRecommendationSummary
+import eu.kanade.tachiyomi.ui.browse.extension.recommender.toCandidate
+import eu.kanade.tachiyomi.ui.entries.AdaptiveSourceRanker
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -33,6 +44,7 @@ import mihon.domain.extension.anime.interactor.GetAnimeExtensionStores
 import mihon.domain.extension.anime.interactor.RemoveAnimeExtensionStore
 import mihon.domain.extension.anime.interactor.UpdateAnimeExtensionStores
 import mihon.domain.extension.anime.model.AnimeExtensionStore
+import tachiyomi.domain.ytie.repository.YtieEventRepository
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -46,6 +58,10 @@ data class ExtensionHubState(
     val availableExtensions: List<AnimeExtension.Available> = emptyList(),
     val disabledSources: Set<String> = emptySet(),
     val installSteps: Map<String, InstallStep> = emptyMap(),
+    val isScanningRecommendations: Boolean = false,
+    val scannedStoreName: String? = null,
+    val recommendedExtensions: List<RecommendedExtension> = emptyList(),
+    val recommendationSummary: String? = null,
     val errorMessage: String? = null,
     val successMessage: String? = null,
 )
@@ -58,7 +74,19 @@ class ExtensionHubScreenModel(
     private val updateAnimeExtensionStores: UpdateAnimeExtensionStores = Injekt.get(),
     private val sourcePreferences: SourcePreferences = Injekt.get(),
     private val toggleAnimeSource: ToggleAnimeSource = ToggleAnimeSource(sourcePreferences),
+    private val storeScanner: ExtensionStoreScanner? = runCatching {
+        ExtensionStoreScanner.create(
+            context = Injekt.get<Application>(),
+            networkHelper = Injekt.get<NetworkHelper>(),
+        )
+    }.getOrNull(),
+    private val ytieEventRepository: YtieEventRepository? = runCatching {
+        Injekt.get<YtieEventRepository>()
+    }.getOrNull(),
+    private val scanDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : StateScreenModel<ExtensionHubState>(ExtensionHubState()) {
+
+    private var recommendationScanJob: Job? = null
 
     init {
         observeStores()
@@ -152,7 +180,14 @@ class ExtensionHubScreenModel(
                 result.getOrThrow()
                 updateAnimeExtensionStores()
                 extensionManager.findAvailableExtensions()
-                mutableState.update { it.copy(isLoading = false, successMessage = "Repository added successfully.") }
+                mutableState.update {
+                    it.copy(
+                        isLoading = false,
+                        selectedTab = 1,
+                        successMessage = "Repository added successfully.",
+                    )
+                }
+                scanStoreRecommendations(storeUrl = trimmed)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -163,9 +198,127 @@ class ExtensionHubScreenModel(
         }
     }
 
+    fun scanStoreRecommendations(storeUrl: String) {
+        val storeName = state.value.repositories
+            .firstOrNull { it.indexUrl.equals(storeUrl, ignoreCase = true) }
+            ?.name
+            ?.takeIf { it.isNotBlank() }
+        launchRecommendationScan(targetStoreUrl = storeUrl, storeLabel = storeName)
+    }
+
+    fun scanAllStoresForRecommendations() {
+        launchRecommendationScan(targetStoreUrl = null, storeLabel = null)
+    }
+
+    fun cancelRecommendationScan() {
+        recommendationScanJob?.cancel()
+        recommendationScanJob = null
+        mutableState.update { it.copy(isScanningRecommendations = false) }
+    }
+
+    fun dismissRecommendations() {
+        recommendationScanJob?.cancel()
+        recommendationScanJob = null
+        mutableState.update {
+            it.copy(
+                isScanningRecommendations = false,
+                scannedStoreName = null,
+                recommendedExtensions = emptyList(),
+                recommendationSummary = null,
+            )
+        }
+    }
+
+    private fun launchRecommendationScan(targetStoreUrl: String?, storeLabel: String?) {
+        val scanner = storeScanner ?: return
+        recommendationScanJob?.cancel()
+        recommendationScanJob = screenModelScope.launch(scanDispatcher) {
+            mutableState.update {
+                it.copy(
+                    isScanningRecommendations = true,
+                    scannedStoreName = storeLabel,
+                    recommendedExtensions = emptyList(),
+                    recommendationSummary = null,
+                )
+            }
+            try {
+                val currentAvailable = extensionManager.availableExtensionsFlow.value
+                    .ifEmpty { state.value.availableExtensions }
+                val targetAvailable = if (targetStoreUrl != null) {
+                    currentAvailable.filter {
+                        it.store.indexUrl.equals(targetStoreUrl, ignoreCase = true)
+                    }
+                } else {
+                    currentAvailable
+                }
+                val resolvedStoreName = storeLabel
+                    ?: targetAvailable.firstOrNull()?.store?.name?.takeIf { targetStoreUrl != null && it.isNotBlank() }
+                val currentInstalled = extensionManager.installedExtensionsFlow.value
+                    .ifEmpty { state.value.installedExtensions }
+                val installedPkgs = currentInstalled.map { it.pkgName }.toSet()
+                val enabledLanguages = runCatching { sourcePreferences.enabledLanguages().get() }
+                    .getOrDefault(emptySet())
+                val showNsfw = runCatching { sourcePreferences.showNsfwSource().get() }
+                    .getOrDefault(true)
+                val sessionStats = try {
+                    ytieEventRepository?.getSuccessfulSourceUsageStats().orEmpty()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    emptyList()
+                }
+                val manualStats = runCatching { sourcePreferences.getAnimeSourceSelectionStats() }
+                    .getOrDefault(emptyMap())
+                val usageStats = AdaptiveSourceRanker.mergeUsageStats(sessionStats, manualStats)
+
+                val results = scanner.scan(
+                    candidates = targetAvailable.map { it.toCandidate() },
+                    installedPkgNames = installedPkgs,
+                    enabledLanguages = enabledLanguages,
+                    showNsfwSource = showNsfw,
+                    supportsLibVersion = AnimeExtensionLoader::supportsLibraryVersion,
+                    latestSupportedLibVersion = LATEST_ANIME_LIB_VERSION,
+                    usageStats = usageStats,
+                )
+                mutableState.update {
+                    it.copy(
+                        isScanningRecommendations = false,
+                        scannedStoreName = resolvedStoreName,
+                        recommendedExtensions = results,
+                        recommendationSummary = formatRecommendationSummary(results),
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                mutableState.update {
+                    it.copy(
+                        isScanningRecommendations = false,
+                        recommendationSummary = "Could not scan extensions right now.",
+                    )
+                }
+            }
+        }
+    }
+
+    override fun onDispose() {
+        recommendationScanJob?.cancel()
+        recommendationScanJob = null
+        super.onDispose()
+    }
+
     fun removeRepository(indexUrl: String) {
+        cancelRecommendationScan()
         screenModelScope.launch {
-            mutableState.update { it.copy(isLoading = true, errorMessage = null) }
+            mutableState.update {
+                it.copy(
+                    isLoading = true,
+                    errorMessage = null,
+                    scannedStoreName = null,
+                    recommendedExtensions = emptyList(),
+                    recommendationSummary = null,
+                )
+            }
             try {
                 removeAnimeExtensionStore(indexUrl)
                 updateAnimeExtensionStores()
@@ -261,5 +414,9 @@ class ExtensionHubScreenModel(
                 mutableState.update { it.copy(errorMessage = "Failed to uninstall: ${e.message}") }
             }
         }
+    }
+
+    companion object {
+        private const val LATEST_ANIME_LIB_VERSION = 17.0
     }
 }
