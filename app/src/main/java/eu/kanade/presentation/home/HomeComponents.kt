@@ -41,9 +41,11 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -63,6 +65,7 @@ import androidx.compose.ui.layout.onFirstVisible
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,6 +73,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import eu.kanade.presentation.entries.anime.components.episodeProgressPresentation
+import eu.kanade.presentation.entries.anime.components.formatEpisodeTime
 import eu.kanade.presentation.theme.CinematicArtworkTransitionKey
 import eu.kanade.presentation.theme.CinematicAsyncArtwork
 import eu.kanade.presentation.theme.CinematicErrorState
@@ -110,13 +114,6 @@ private fun cleanSynopsis(raw: String?): String? {
         .replace(whitespaceCollapseRegex, " ")
         .trim()
         .takeIf { it.isNotEmpty() }
-}
-
-private fun formatClockSeconds(seconds: Long): String {
-    if (seconds <= 0L) return "0:00"
-    val mins = seconds / 60L
-    val secs = seconds % 60L
-    return "%d:%02d".format(mins, secs)
 }
 
 // =============================================================================
@@ -444,6 +441,7 @@ fun ContinueWatchingRail(
     onResumeClick: (ContinueWatchingItem) -> Unit,
     onLongClick: ((ContinueWatchingItem) -> Unit)? = null,
     modifier: Modifier = Modifier,
+    onDismissClick: ((ContinueWatchingItem) -> Unit)? = null,
 ) {
     if (items.isEmpty()) return
 
@@ -463,9 +461,33 @@ fun ContinueWatchingRail(
                     onClick = { onItemClick(item) },
                     onResumeClick = { onResumeClick(item) },
                     onLongClick = onLongClick?.let { { it(item) } },
+                    onDismissClick = onDismissClick?.let { { it(item) } },
                 )
             }
         }
+    }
+}
+
+@Composable
+internal fun ContinueCardDismissButton(
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .size(28.dp)
+            .clip(CircleShape)
+            .background(Color.Black.copy(alpha = 0.58f))
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = Icons.Default.Close,
+            contentDescription = contentDescription,
+            tint = Color.White,
+            modifier = Modifier.size(15.dp),
+        )
     }
 }
 
@@ -476,6 +498,7 @@ fun ContinueWatchingCard(
     onResumeClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    onDismissClick: (() -> Unit)? = null,
 ) {
     val pressSource = remember { MutableInteractionSource() }
     val clickModifier = if (onLongClick != null) {
@@ -522,6 +545,15 @@ fun ContinueWatchingCard(
                     .height(CinematicTokens.ProgressTrackHeight)
                     .align(Alignment.BottomCenter),
             )
+            if (onDismissClick != null) {
+                ContinueCardDismissButton(
+                    contentDescription = "Remove from Continue Watching",
+                    onClick = onDismissClick,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(6.dp),
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -548,9 +580,14 @@ fun ContinueWatchingCard(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            if (item.totalSeconds > 0L) {
+            if (item.totalSeconds > 0L &&
+                item.totalSeconds != Long.MAX_VALUE &&
+                item.lastSecond >= 0L &&
+                item.lastSecond != Long.MAX_VALUE
+            ) {
                 Text(
-                    text = "${formatClockSeconds(item.lastSecond)} / ${formatClockSeconds(item.totalSeconds)}",
+                    text = "${formatEpisodeTime(item.lastSecond.coerceAtMost(item.totalSeconds))} / " +
+                        formatEpisodeTime(item.totalSeconds),
                     style = CinematicTokens.BodySmallStyle.copy(fontFeatureSettings = "tnum"),
                     color = CinematicTokens.TextSecondary,
                     maxLines = 1,

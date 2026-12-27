@@ -314,7 +314,12 @@ private fun RecommendationRow(
                         ReasonPill(
                             text = reason,
                             isLive = reason.startsWith("Live"),
-                            isWarning = reason == "Challenge" || reason == "Unreachable",
+                            isQuality = isQualityReasonPill(reason),
+                            isWarning = reason == "Challenge" ||
+                                reason == "Unreachable" ||
+                                reason == "Parked/error" ||
+                                reason == "Redirect" ||
+                                reason == "Past errors",
                         )
                     }
                 }
@@ -395,6 +400,7 @@ private fun ExtensionCandidateIcon(
 private fun ReasonPill(
     text: String,
     isLive: Boolean,
+    isQuality: Boolean,
     isWarning: Boolean,
 ) {
     val colors = CinematicTheme.colors
@@ -402,16 +408,19 @@ private fun ReasonPill(
     val fgColor = when {
         isLive -> colors.accent
         isWarning -> CinematicTokens.Error
+        isQuality -> CinematicTokens.TextPrimary
         else -> CinematicTokens.TextSecondary
     }
     val borderColor = when {
         isLive -> colors.accent.copy(alpha = 0.45f)
         isWarning -> CinematicTokens.Error.copy(alpha = 0.45f)
+        isQuality -> colors.accent.copy(alpha = 0.28f)
         else -> colors.divider
     }
     val bgColor = when {
         isLive -> colors.accent.copy(alpha = 0.10f)
         isWarning -> CinematicTokens.Error.copy(alpha = 0.10f)
+        isQuality -> colors.accent.copy(alpha = 0.06f)
         else -> colors.canvas
     }
 
@@ -435,6 +444,14 @@ private fun ReasonPill(
     }
 }
 
+private fun isQualityReasonPill(reason: String): Boolean =
+    reason == "Clean HTTPS" ||
+        reason == "HTTP/2" ||
+        reason == "HTTP/3" ||
+        reason == "HD" ||
+        reason == "Low buffering" ||
+        reason.endsWith("p history")
+
 fun formatRecommendationSummary(results: List<RecommendedExtension>): String {
     if (results.isEmpty()) return "No compatible extensions found to recommend."
     val liveCount = results.count { it.probeStatus == ProbeStatus.LIVE }
@@ -442,7 +459,7 @@ fun formatRecommendationSummary(results: List<RecommendedExtension>): String {
         results.all { it.probeStatus == ProbeStatus.SKIPPED } ->
             "Top ${results.size} by metadata (offline or Data Saver active)."
         liveCount > 0 ->
-            "Top ${results.size} ranked by breadth and live stability ($liveCount live)."
+            "Top ${results.size} ranked by stability, quality & content ($liveCount live)."
         else ->
             "Top ${results.size} ranked by metadata and probe status."
     }

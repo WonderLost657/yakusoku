@@ -499,3 +499,14 @@ WHERE event_type = 'MEDIA_LOADED'
   AND playback_session_id IS NOT NULL
 GROUP BY source_id
 ORDER BY session_count DESC, last_loaded_utc DESC, source_id ASC;
+
+getSourceQualitySessions:
+SELECT
+    coalesce(source_id, 0) AS source_id,
+    selected_quality,
+    buffering_ms,
+    error_category
+FROM ytie_playback_sessions
+WHERE is_imported = 0
+  AND source_id IS NOT NULL
+  AND source_id > 0;

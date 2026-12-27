@@ -72,6 +72,7 @@ import tachiyomi.domain.library.anime.LibraryAnime
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.addSingleton
+import uy.kohesive.injekt.api.get
 import java.io.IOException
 import java.util.Date
 
@@ -1213,5 +1214,165 @@ class HomeScreenModelTest {
                 .any { eu.kanade.domain.feedback.FeedbackTarget.anime(it)?.animeKey == target.animeKey },
         )
         coroutineContext.cancelChildren()
+    }
+
+    @Test
+    fun `continue watching dismissal hides entry persists and reappears on newer watch`() = runTest {
+        val prefStore = tachiyomi.core.common.preference.InMemoryPreferenceStore()
+        val basePrefs = eu.kanade.domain.base.BasePreferences(mockContext, prefStore)
+        val historyFlow = kotlinx.coroutines.flow.MutableStateFlow(
+            listOf(
+                AnimeHistoryWithRelations(
+                    id = 1L,
+                    episodeId = 10L,
+                    animeId = 100L,
+                    title = "Cowboy Bebop",
+                    episodeNumber = 1.0,
+                    seenAt = Date(1_000L),
+                    coverData = mockk(relaxed = true),
+                ),
+            ),
+        )
+        every { mockGetAnimeHistory.subscribe("") } returns historyFlow
+        coEvery { mockGetEpisode.await(10L) } returns Episode.create().copy(
+            id = 10L,
+            animeId = 100L,
+            lastSecondSeen = 115_000L,
+            totalSeconds = 1_430_000L,
+        )
+        coEvery { mockMetadataService.getCuratedAnime(any(), any(), any()) } returns emptyList()
+
+        val model = HomeScreenModel(
+            anilistMetadataService = mockMetadataService,
+            sourceManager = mockSourceManager,
+            networkToLocalAnime = mockNetworkToLocalAnime,
+            getAnimeHistory = mockGetAnimeHistory,
+            getLibraryAnime = mockGetLibraryAnime,
+            getEpisode = mockGetEpisode,
+            recommendationPreferences = mockRecommendationPreferences,
+            ioDispatcher = testDispatcher,
+            scope = this,
+            basePreferences = basePrefs,
+        )
+        advanceUntilIdle()
+        assertEquals(1, model.state.value.continueWatching.size)
+
+        val item = model.state.value.continueWatching.single()
+        model.dismissContinueWatching(item)
+        advanceUntilIdle()
+        assertTrue(model.state.value.continueWatching.isEmpty())
+
+        // Recreate model against same preference store to confirm persistence across restarts.
+        val restarted = HomeScreenModel(
+            anilistMetadataService = mockMetadataService,
+            sourceManager = mockSourceManager,
+            networkToLocalAnime = mockNetworkToLocalAnime,
+            getAnimeHistory = mockGetAnimeHistory,
+            getLibraryAnime = mockGetLibraryAnime,
+            getEpisode = mockGetEpisode,
+            recommendationPreferences = mockRecommendationPreferences,
+            ioDispatcher = testDispatcher,
+            scope = this,
+            basePreferences = eu.kanade.domain.base.BasePreferences(mockContext, prefStore),
+        )
+        advanceUntilIdle()
+        assertTrue(restarted.state.value.continueWatching.isEmpty())
+
+        // Newer seenAt after dismissal brings the item back automatically.
+        val futureSeenAt = System.currentTimeMillis() + 60_000L
+        historyFlow.value = listOf(
+            historyFlow.value.single().copy(seenAt = Date(futureSeenAt)),
+        )
+        advanceUntilIdle()
+        assertEquals(1, restarted.state.value.continueWatching.size)
+        assertEquals(100L, restarted.state.value.continueWatching.single().animeId)
+
+        coroutineContext.cancelChildren()
+    }
+
+    @Test
+    fun `continue reading dismissal hides entry persists and reappears on newer read`() = runTest {
+        val prefStore = tachiyomi.core.common.preference.InMemoryPreferenceStore()
+        val basePrefs = eu.kanade.domain.base.BasePreferences(mockContext, prefStore)
+        runCatching { Injekt.get<eu.kanade.domain.source.service.SourcePreferences>() }
+            .onFailure { Injekt.addSingleton(eu.kanade.domain.source.service.SourcePreferences(prefStore)) }
+        val manga = tachiyomi.domain.entries.manga.model.Manga.create().copy(
+            id = 50L,
+            source = 1L,
+            title = "Monster",
+        )
+        val chapter = tachiyomi.domain.items.chapter.model.Chapter.create().copy(
+            id = 500L,
+            mangaId = 50L,
+            name = "Ch. 1",
+            chapterNumber = 1.0,
+            lastPageRead = 4L,
+            read = false,
+        )
+        val historyFlow = kotlinx.coroutines.flow.MutableStateFlow(
+            listOf(
+                tachiyomi.domain.history.manga.model.MangaHistoryWithRelations(
+                    id = 1L,
+                    chapterId = 500L,
+                    mangaId = 50L,
+                    title = "Monster",
+                    chapterNumber = 1.0,
+                    readAt = Date(1_000L),
+                    readDuration = 100L,
+                    coverData = mockk(relaxed = true),
+                ),
+            ),
+        )
+        val getMangaHistory = mockk<tachiyomi.domain.history.manga.interactor.GetMangaHistory> {
+            every { subscribe("") } returns historyFlow
+        }
+        val getManga = mockk<tachiyomi.domain.entries.manga.interactor.GetManga> {
+            coEvery { await(50L) } returns manga
+        }
+        val getChapter = mockk<tachiyomi.domain.items.chapter.interactor.GetChapter> {
+            coEvery { await(500L) } returns chapter
+        }
+        val sourceManager = mockk<tachiyomi.domain.source.manga.service.MangaSourceManager>(relaxed = true) {
+            every { getOrStub(any()) } returns tachiyomi.domain.source.manga.model.StubMangaSource(1L, "Test", "en")
+        }
+        val model = MangaHomeScreenModel(
+            getMangaHistory = getMangaHistory,
+            getNextChapters = mockk(relaxed = true),
+            getChapter = getChapter,
+            getManga = getManga,
+            sourceManager = sourceManager,
+            basePreferences = basePrefs,
+        )
+
+        val initial = model.buildContinueReading(historyFlow.value)
+        assertEquals(1, initial.size)
+
+        val dismissedAt = 5_000L
+        eu.kanade.domain.base.BasePreferences.recordDismissedTimestamp(
+            basePrefs.dismissedContinueReading(),
+            id = 50L,
+            dismissedAtUtcMs = dismissedAt,
+        )
+        val dismissedMap = eu.kanade.domain.base.BasePreferences.decodeDismissedTimestamps(
+            basePrefs.dismissedContinueReading().get(),
+        )
+        assertTrue(model.buildContinueReading(historyFlow.value, dismissedMap).isEmpty())
+
+        val rereadRows = listOf(historyFlow.value.single().copy(readAt = Date(dismissedAt + 1_000L)))
+        assertEquals(1, model.buildContinueReading(rereadRows, dismissedMap).size)
+    }
+
+    @Test
+    fun `dismissed continue map caps at 200 most recent entries`() {
+        val rawMap = (1L..250L).associateWith { it * 10L }
+        val encoded = eu.kanade.domain.base.BasePreferences.encodeDismissedTimestamps(rawMap)
+        val decoded = eu.kanade.domain.base.BasePreferences.decodeDismissedTimestamps(encoded)
+
+        assertEquals(eu.kanade.domain.base.BasePreferences.MAX_DISMISSED_CONTINUE_ENTRIES, decoded.size)
+        assertFalse(1L in decoded)
+        assertFalse(50L in decoded)
+        assertTrue(51L in decoded)
+        assertTrue(250L in decoded)
+        assertEquals(2_500L, decoded[250L])
     }
 }

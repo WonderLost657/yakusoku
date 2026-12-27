@@ -576,7 +576,7 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
                 item(key = "anime_store_recommendations_card") {
                     StoreRecommendationsCard(
                         title = scannedStoreName?.let { "Recommended from $it" } ?: "Recommended extensions",
-                        scanningMessage = "Scanning store for best anime extensions…",
+                        scanningMessage = "Scanning store for top content, quality & stability…",
                         isScanning = isScanningRecommendations,
                         summary = recommendationSummary,
                         recommendations = recommendedExtensions,

@@ -270,6 +270,13 @@ class ExtensionHubScreenModel(
                 val manualStats = runCatching { sourcePreferences.getAnimeSourceSelectionStats() }
                     .getOrDefault(emptyMap())
                 val usageStats = AdaptiveSourceRanker.mergeUsageStats(sessionStats, manualStats)
+                val qualityStats = try {
+                    ytieEventRepository?.getSourceQualityStats().orEmpty()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    emptyMap()
+                }
 
                 val results = scanner.scan(
                     candidates = targetAvailable.map { it.toCandidate() },
@@ -279,6 +286,7 @@ class ExtensionHubScreenModel(
                     supportsLibVersion = AnimeExtensionLoader::supportsLibraryVersion,
                     latestSupportedLibVersion = LATEST_ANIME_LIB_VERSION,
                     usageStats = usageStats,
+                    sourceQualityStats = qualityStats,
                 )
                 mutableState.update {
                     it.copy(

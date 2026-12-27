@@ -250,6 +250,7 @@ data object HomeTab : Tab {
                                             onLongClick = { item ->
                                                 screenModel.openAnimeDetails(item.animeId, navigator)
                                             },
+                                            onDismissClick = screenModel::dismissContinueWatching,
                                             modifier = constrainedModifier,
                                         )
                                     }

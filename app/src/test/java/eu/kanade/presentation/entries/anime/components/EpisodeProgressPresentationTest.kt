@@ -19,6 +19,13 @@ class EpisodeProgressPresentationTest {
         assertEquals("23:40", formatEpisodeTime(1_420_000))
     }
 
+    @Test fun `continue watching millisecond timecodes format accurately`() {
+        assertEquals("1:55", formatEpisodeTime(115_000L))
+        assertEquals("23:50", formatEpisodeTime(1_430_000L))
+        assertEquals("1:15:00", formatEpisodeTime(4_500_000L))
+        assertEquals("0:00", formatEpisodeTime(0L))
+    }
+
     @Test fun `thirteen seconds of twenty three forty leaves twenty three twenty seven`() {
         assertEquals(1_407_000L, progress().remainingMs)
         assertEquals("23m left", progress().remainingLabel)

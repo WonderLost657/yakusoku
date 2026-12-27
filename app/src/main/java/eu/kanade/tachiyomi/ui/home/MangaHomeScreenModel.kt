@@ -12,6 +12,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
@@ -73,6 +74,9 @@ class MangaHomeScreenModel(
     private val basePreferences: BasePreferences = Injekt.get(),
 ) : StateScreenModel<MangaHomeScreenModel.State>(State()) {
 
+    @Volatile
+    private var currentHistory: List<MangaHistoryWithRelations> = emptyList()
+
     init {
         observeIncognito()
         observeContinueReading()
@@ -89,10 +93,18 @@ class MangaHomeScreenModel(
     }
 
     private fun observeContinueReading() {
+        val dismissedFlow = basePreferences.dismissedContinueReading().changes()
+            .map(BasePreferences::decodeDismissedTimestamps)
+            .distinctUntilChanged()
+
         screenModelScope.launchIO {
-            getMangaHistory.subscribe("")
-                .distinctUntilChanged()
-                .map { rows -> buildContinueReading(rows) }
+            combine(
+                getMangaHistory.subscribe("").distinctUntilChanged(),
+                dismissedFlow,
+            ) { rows, dismissed ->
+                currentHistory = rows
+                buildContinueReading(rows, dismissed)
+            }
                 .catch { error ->
                     logcat(LogPriority.ERROR, error)
                 }
@@ -108,12 +120,38 @@ class MangaHomeScreenModel(
         }
     }
 
+    fun dismissContinueReading(item: ContinueReadingItem) {
+        val latestReadAtUtcMs = currentHistory
+            .filter { it.mangaId == item.mangaId }
+            .maxOfOrNull { runCatching { it.readAt?.time }.getOrNull() ?: 0L }
+            ?: 0L
+        val dismissedAtUtcMs = maxOf(System.currentTimeMillis(), latestReadAtUtcMs)
+        mutableState.update { current ->
+            current.copy(
+                continueReading = current.continueReading.filterNot { it.mangaId == item.mangaId }.toImmutableList(),
+            )
+        }
+        runCatching {
+            BasePreferences.recordDismissedTimestamp(
+                basePreferences.dismissedContinueReading(),
+                item.mangaId,
+                dismissedAtUtcMs,
+            )
+        }.onFailure { error ->
+            logcat(LogPriority.ERROR, error)
+        }
+    }
+
     fun refresh() {
         screenModelScope.launchIO {
             mutableState.update { it.copy(isRefreshing = true) }
             try {
                 val rows = getMangaHistory.subscribe("").first()
-                val items = buildContinueReading(rows)
+                currentHistory = rows
+                val dismissed = BasePreferences.decodeDismissedTimestamps(
+                    basePreferences.dismissedContinueReading().get(),
+                )
+                val items = buildContinueReading(rows, dismissed)
                 mutableState.update { current ->
                     current.copy(
                         continueReading = items.toImmutableList(),
@@ -130,9 +168,22 @@ class MangaHomeScreenModel(
         }
     }
 
-    internal suspend fun buildContinueReading(rows: List<MangaHistoryWithRelations>): List<ContinueReadingItem> {
+    internal suspend fun buildContinueReading(
+        rows: List<MangaHistoryWithRelations>,
+        dismissed: Map<Long, Long> = emptyMap(),
+    ): List<ContinueReadingItem> {
         if (rows.isEmpty()) return emptyList()
-        val deduped = rows.distinctBy { it.mangaId }.take(MAX_CONTINUE_READING_ITEMS)
+        val filteredRows = if (dismissed.isEmpty()) {
+            rows
+        } else {
+            rows.filterNot { row ->
+                val dismissedAt = dismissed[row.mangaId] ?: return@filterNot false
+                val readAt = runCatching { row.readAt?.time }.getOrNull() ?: 0L
+                readAt <= dismissedAt
+            }
+        }
+        if (filteredRows.isEmpty()) return emptyList()
+        val deduped = filteredRows.distinctBy { it.mangaId }.take(MAX_CONTINUE_READING_ITEMS)
         val result = ArrayList<ContinueReadingItem>(deduped.size)
         for (row in deduped) {
             val manga = getManga.await(row.mangaId) ?: continue

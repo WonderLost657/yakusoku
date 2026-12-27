@@ -234,6 +234,7 @@ fun ContinueReadingRail(
     onResumeClick: (ContinueReadingItem) -> Unit,
     onOpenHistory: () -> Unit,
     modifier: Modifier = Modifier,
+    onDismissClick: ((ContinueReadingItem) -> Unit)? = null,
 ) {
     if (items.isEmpty()) return
 
@@ -256,6 +257,7 @@ fun ContinueReadingRail(
                     item = item,
                     onClick = { onCardClick(item) },
                     onResumeClick = { onResumeClick(item) },
+                    onDismissClick = onDismissClick?.let { { it(item) } },
                 )
             }
         }
@@ -268,6 +270,7 @@ fun ContinueReadingCard(
     onClick: () -> Unit,
     onResumeClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onDismissClick: (() -> Unit)? = null,
 ) {
     val pressSource = remember { MutableInteractionSource() }
     Surface(
@@ -284,68 +287,81 @@ fun ContinueReadingCard(
                 onClick = onClick,
             ),
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.Top,
-            ) {
-                CinematicAsyncArtwork(
-                    transitionKey = CinematicArtworkTransitionKey(-item.mangaId),
-                    model = item.coverData,
-                    title = item.mangaTitle,
-                    aspectRatio = CinematicTokens.PosterAspectRatio,
-                    shape = CinematicTheme.shapes.posterV2,
-                    contentDescription = null,
-                    modifier = Modifier.width(68.dp),
-                )
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+        Box {
+            Column(modifier = Modifier.padding(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.Top,
                 ) {
-                    Text(
-                        text = item.mangaTitle,
-                        style = CinematicTokens.LabelLargeStyle,
-                        color = CinematicTokens.TextPrimary,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
+                    CinematicAsyncArtwork(
+                        transitionKey = CinematicArtworkTransitionKey(-item.mangaId),
+                        model = item.coverData,
+                        title = item.mangaTitle,
+                        aspectRatio = CinematicTokens.PosterAspectRatio,
+                        shape = CinematicTheme.shapes.posterV2,
+                        contentDescription = null,
+                        modifier = Modifier.width(68.dp),
                     )
-                    Text(
-                        text = formatContinueChapterLabel(item),
-                        style = CinematicTokens.BodySmallStyle,
-                        color = CinematicTheme.colors.accentText,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = formatContinueProgressLabel(item),
-                        style = CinematicTokens.BodySmallStyle.copy(fontFeatureSettings = "tnum"),
-                        color = CinematicTokens.TextSecondary,
-                        maxLines = 1,
-                    )
-                    val attribution = listOfNotNull(
-                        item.sourceName.takeIf { it.isNotBlank() },
-                        item.scanlator,
-                    ).joinToString(" · ")
-                    if (attribution.isNotEmpty()) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .then(if (onDismissClick != null) Modifier.padding(end = 26.dp) else Modifier),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
                         Text(
-                            text = attribution,
-                            style = CinematicTokens.MetadataStyle,
-                            color = CinematicTokens.TextMuted,
+                            text = item.mangaTitle,
+                            style = CinematicTokens.LabelLargeStyle,
+                            color = CinematicTokens.TextPrimary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = formatContinueChapterLabel(item),
+                            style = CinematicTokens.BodySmallStyle,
+                            color = CinematicTheme.colors.accentText,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        Text(
+                            text = formatContinueProgressLabel(item),
+                            style = CinematicTokens.BodySmallStyle.copy(fontFeatureSettings = "tnum"),
+                            color = CinematicTokens.TextSecondary,
+                            maxLines = 1,
+                        )
+                        val attribution = listOfNotNull(
+                            item.sourceName.takeIf { it.isNotBlank() },
+                            item.scanlator,
+                        ).joinToString(" · ")
+                        if (attribution.isNotEmpty()) {
+                            Text(
+                                text = attribution,
+                                style = CinematicTokens.MetadataStyle,
+                                color = CinematicTokens.TextMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
+                Spacer(Modifier.height(10.dp))
+                CinematicPrimaryButton(
+                    text = if (item.isChapterInProgress) "Resume reading" else "Read next",
+                    icon = Icons.Default.PlayArrow,
+                    onClick = onResumeClick,
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                )
             }
-            Spacer(Modifier.height(10.dp))
-            CinematicPrimaryButton(
-                text = if (item.isChapterInProgress) "Resume reading" else "Read next",
-                icon = Icons.Default.PlayArrow,
-                onClick = onResumeClick,
-                modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-            )
+            if (onDismissClick != null) {
+                ContinueCardDismissButton(
+                    contentDescription = "Remove from Continue Reading",
+                    onClick = onDismissClick,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(6.dp),
+                )
+            }
         }
     }
 }

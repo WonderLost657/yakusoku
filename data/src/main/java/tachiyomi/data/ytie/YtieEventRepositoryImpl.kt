@@ -22,6 +22,7 @@ import tachiyomi.domain.ytie.model.PlaybackSessionRecord
 import tachiyomi.domain.ytie.model.SeekObservation
 import tachiyomi.domain.ytie.model.SessionBehaviouralFeatures
 import tachiyomi.domain.ytie.model.SessionTerminationState
+import tachiyomi.domain.ytie.model.SourceQualityStat
 import tachiyomi.domain.ytie.model.SourceUsageStat
 import tachiyomi.domain.ytie.model.TechnicalErrorCategory
 import tachiyomi.domain.ytie.model.WatchedInterval
@@ -435,6 +436,26 @@ class YtieEventRepositoryImpl(
                 lastLoadedUtcMs = row.last_loaded_utc,
             )
         }
+    }
+
+    override suspend fun getSourceQualityStats(): Map<Long, SourceQualityStat> {
+        return handler.awaitList {
+            ytie_behaviouralQueries.getSourceQualitySessions()
+        }
+            .groupBy { it.source_id }
+            .mapValues { (sourceId, rows) ->
+                val total = rows.size.toLong()
+                val peakResolutionP = rows.mapNotNull { parseResolutionP(it.selected_quality) }.maxOrNull()
+                val lowBufferCount = rows.count { it.buffering_ms <= LOW_BUFFER_THRESHOLD_MS }
+                val errorFreeCount = rows.count { it.error_category == TechnicalErrorCategory.NONE.name }
+                SourceQualityStat(
+                    sourceId = sourceId,
+                    peakResolutionP = peakResolutionP,
+                    lowBufferRatio = if (total > 0L) lowBufferCount.toFloat() / total.toFloat() else 1f,
+                    errorFreeRatio = if (total > 0L) errorFreeCount.toFloat() / total.toFloat() else 1f,
+                    sessionCount = total,
+                )
+            }
     }
 
     override suspend fun getEventsForLocalAnime(localAnimeId: Long, limit: Int): List<YtieEventEnvelope> {
@@ -1360,5 +1381,27 @@ class YtieEventRepositoryImpl(
     companion object {
         const val DEDUP_WINDOW_MS = 2_000L
         const val LEGACY_EDITION_KEY = "edition:legacy_imported"
+        const val LOW_BUFFER_THRESHOLD_MS = 5_000L
+
+        private val RESOLUTION_P_REGEX = Regex("""\b(\d{3,4})\s*p\b""", RegexOption.IGNORE_CASE)
+        private val RESOLUTION_DIM_REGEX = Regex("""\b\d{3,4}\s*[x×]\s*(\d{3,4})\b""", RegexOption.IGNORE_CASE)
+        private val STANDARD_RESOLUTIONS = setOf(2160, 1440, 1080, 720, 480, 360)
+
+        internal fun parseResolutionP(raw: String?): Int? {
+            if (raw.isNullOrBlank()) return null
+            val trimmed = raw.trim()
+            if (trimmed.equals("4k", ignoreCase = true) || trimmed.equals("uhd", ignoreCase = true)) {
+                return 2160
+            }
+            RESOLUTION_P_REGEX.find(trimmed)?.groupValues?.get(1)?.toIntOrNull()?.let { value ->
+                if (value in 144..4320) return value
+            }
+            RESOLUTION_DIM_REGEX.find(trimmed)?.groupValues?.get(1)?.toIntOrNull()?.let { value ->
+                if (value in 144..4320) return value
+            }
+            val numeric = trimmed.toIntOrNull()
+            if (numeric != null && numeric in STANDARD_RESOLUTIONS) return numeric
+            return null
+        }
     }
 }

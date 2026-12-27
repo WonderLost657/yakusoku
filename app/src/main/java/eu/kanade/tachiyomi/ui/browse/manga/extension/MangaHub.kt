@@ -710,7 +710,7 @@ internal fun MangaHub(navigateUp: () -> Unit, mediaTabs: @Composable () -> Unit)
                                 StoreRecommendationsCard(
                                     title = scannedStoreName?.let { "Recommended from $it" }
                                         ?: "Recommended extensions",
-                                    scanningMessage = "Scanning store for best manga extensions…",
+                                    scanningMessage = "Scanning store for top content, quality & stability…",
                                     isScanning = isScanningRecommendations,
                                     summary = recommendationSummary,
                                     recommendations = recommendedExtensions,

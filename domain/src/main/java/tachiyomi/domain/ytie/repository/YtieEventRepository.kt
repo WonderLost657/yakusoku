@@ -6,6 +6,7 @@ import tachiyomi.domain.ytie.model.EpisodeBehaviouralFeatures
 import tachiyomi.domain.ytie.model.EpisodeTimeline
 import tachiyomi.domain.ytie.model.PlaybackSessionRecord
 import tachiyomi.domain.ytie.model.SessionBehaviouralFeatures
+import tachiyomi.domain.ytie.model.SourceQualityStat
 import tachiyomi.domain.ytie.model.SourceUsageStat
 import tachiyomi.domain.ytie.model.YtieAnimeAggregateRecord
 import tachiyomi.domain.ytie.model.YtieAppSessionRecord
@@ -37,6 +38,8 @@ interface YtieEventRepository {
     suspend fun getTimelineStatsByAnime(): Map<String, Pair<Int, Long>> = emptyMap()
 
     suspend fun getSuccessfulSourceUsageStats(): List<SourceUsageStat> = emptyList()
+
+    suspend fun getSourceQualityStats(): Map<Long, SourceQualityStat> = emptyMap()
 
     suspend fun getEventsForLocalAnime(localAnimeId: Long, limit: Int = 2000): List<YtieEventEnvelope>
 

@@ -22,6 +22,7 @@ import androidx.compose.runtime.Immutable
 import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
 import cafe.adriel.voyager.navigator.Navigator
+import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.entries.anime.interactor.UpdateAnime
 import eu.kanade.domain.entries.anime.model.toDomainAnime
 import eu.kanade.domain.feedback.FeedbackRepository
@@ -47,9 +48,13 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -159,6 +164,9 @@ class HomeScreenModel(
     }.getOrNull(),
     private val tasteFusionRepository: tachiyomi.domain.tastefusion.repository.TasteFusionRepository? = runCatching {
         Injekt.get<tachiyomi.domain.tastefusion.repository.TasteFusionRepository>()
+    }.getOrNull(),
+    private val basePreferences: BasePreferences? = runCatching {
+        Injekt.get<BasePreferences>()
     }.getOrNull(),
 ) : StateScreenModel<HomeState>(HomeState()) {
 
@@ -603,12 +611,20 @@ class HomeScreenModel(
     }
 
     private fun observeContinueWatching() {
+        val dismissedFlow = basePreferences?.dismissedContinueWatching()?.changes()
+            ?.map(BasePreferences::decodeDismissedTimestamps)
+            ?.distinctUntilChanged()
+            ?: flowOf(emptyMap())
+
         modelScope.launch {
-            getAnimeHistory.subscribe("")
-                .collectLatest { historyList ->
+            combine(
+                getAnimeHistory.subscribe(""),
+                dismissedFlow,
+            ) { historyList, dismissed -> historyList to dismissed }
+                .collectLatest { (historyList, dismissed) ->
                     val previousHistory = currentHistory
                     currentHistory = historyList
-                    val distinctHistory = historyList
+                    val distinctHistory = filterDismissedHistory(historyList, dismissed)
                         .distinctBy { it.animeId }
                         .take(10)
 
@@ -616,7 +632,11 @@ class HomeScreenModel(
                         val episode = getEpisode.await(history.episodeId) ?: return@mapNotNull null
                         val totalSeconds = episode.totalSeconds
                         val lastSecond = episode.lastSecondSeen
-                        val progress = if (totalSeconds > 0) {
+                        val progress = if (totalSeconds > 0L &&
+                            totalSeconds != Long.MAX_VALUE &&
+                            lastSecond >= 0L &&
+                            lastSecond != Long.MAX_VALUE
+                        ) {
                             (lastSecond.toFloat() / totalSeconds.toFloat()).coerceIn(0f, 1f)
                         } else {
                             0f
@@ -641,6 +661,38 @@ class HomeScreenModel(
                         refreshRecommendations(history = historyList)
                     }
                 }
+        }
+    }
+
+    fun dismissContinueWatching(item: ContinueWatchingItem) {
+        val latestSeenAtUtcMs = currentHistory
+            .filter { it.animeId == item.animeId }
+            .maxOfOrNull { runCatching { it.seenAt?.time }.getOrNull() ?: 0L }
+            ?: 0L
+        val dismissedAtUtcMs = maxOf(System.currentTimeMillis(), latestSeenAtUtcMs)
+        mutableState.update { current ->
+            current.copy(continueWatching = current.continueWatching.filterNot { it.animeId == item.animeId })
+        }
+        basePreferences?.dismissedContinueWatching()?.let { pref ->
+            runCatching {
+                BasePreferences.recordDismissedTimestamp(pref, item.animeId, dismissedAtUtcMs)
+            }.onFailure { e ->
+                logcat(LogPriority.ERROR, e) {
+                    "Failed to persist Continue Watching dismissal for animeId=${item.animeId}"
+                }
+            }
+        }
+    }
+
+    internal fun filterDismissedHistory(
+        historyList: List<AnimeHistoryWithRelations>,
+        dismissed: Map<Long, Long>,
+    ): List<AnimeHistoryWithRelations> {
+        if (dismissed.isEmpty()) return historyList
+        return historyList.filterNot { history ->
+            val dismissedAt = dismissed[history.animeId] ?: return@filterNot false
+            val seenAt = runCatching { history.seenAt?.time }.getOrNull() ?: 0L
+            seenAt <= dismissedAt
         }
     }
 

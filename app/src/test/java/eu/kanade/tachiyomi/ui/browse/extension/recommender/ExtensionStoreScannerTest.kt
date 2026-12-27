@@ -32,6 +32,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import tachiyomi.domain.ytie.model.SourceQualityStat
 import tachiyomi.domain.ytie.model.SourceUsageStat
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
@@ -78,10 +79,11 @@ class ExtensionStoreScannerTest {
         code: Int,
         body: String = "",
         headers: Map<String, String> = emptyMap(),
+        protocol: Protocol = Protocol.HTTP_1_1,
     ): Response {
         val builder = Response.Builder()
             .request(request)
-            .protocol(Protocol.HTTP_1_1)
+            .protocol(protocol)
             .code(code)
             .message("HTTP $code")
             .body(body.toResponseBody("text/html".toMediaType()))
@@ -386,5 +388,149 @@ class ExtensionStoreScannerTest {
         delay(20)
         job.cancelAndJoin()
         assertTrue(job.isCancelled)
+    }
+
+    @Test
+    fun `phase 1 local observed quality boosts 1080p low-error source and penalizes high-error source`() {
+        val good = candidate(
+            pkgName = "good",
+            sources = listOf(CandidateSource(10L, "Good", "en", "https://good.example")),
+        )
+        val neutral = candidate(
+            pkgName = "neutral",
+            sources = listOf(CandidateSource(20L, "Neutral", "en", "https://neutral.example")),
+        )
+        val buggy = candidate(
+            pkgName = "buggy",
+            sources = listOf(CandidateSource(30L, "Buggy", "en", "https://buggy.example")),
+        )
+
+        val qualityStats = mapOf(
+            10L to SourceQualityStat(
+                sourceId = 10L,
+                peakResolutionP = 1080,
+                lowBufferRatio = 0.95f,
+                errorFreeRatio = 0.98f,
+                sessionCount = 12L,
+            ),
+            30L to SourceQualityStat(
+                sourceId = 30L,
+                peakResolutionP = 480,
+                lowBufferRatio = 0.30f,
+                errorFreeRatio = 0.25f,
+                sessionCount = 10L,
+            ),
+        )
+
+        val shortlisted = ExtensionStoreScanner.preScoreCandidates(
+            candidates = listOf(buggy, neutral, good),
+            installedPkgNames = emptySet(),
+            enabledLanguages = setOf("en"),
+            showNsfwSource = false,
+            supportsLibVersion = { it == 17.0 },
+            latestSupportedLibVersion = 17.0,
+            sourceQualityStats = qualityStats,
+        )
+
+        assertEquals(listOf("good", "neutral", "buggy"), shortlisted.map { it.candidate.pkgName })
+        assertTrue(shortlisted[0].qualityScore > shortlisted[1].qualityScore)
+        assertTrue(shortlisted[1].qualityScore > shortlisted[2].qualityScore)
+        assertTrue("1080p history" in shortlisted[0].baseReasons)
+        assertTrue("Low buffering" in shortlisted[0].baseReasons)
+        assertTrue("Past errors" in shortlisted[2].baseReasons)
+    }
+
+    @Test
+    fun `phase 2 clean http2 healthy site beats cross-domain redirect and parked shell`() = runTest {
+        val healthyHtml = buildString {
+            append("<html><body><main><article class=\"episode-card\">")
+            append("Watch 1080p Full HD Sub and Dub episodes online. ")
+            append("Catalogue updated daily. ".repeat(30))
+            append("</article></main></body></html>")
+        }
+        val parkedHtml = "<html><body><h1>This domain is parked</h1>" +
+            "<p>Buy this domain for sale today.</p></body></html>"
+
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val req = chain.request()
+                when (req.url.host) {
+                    "healthy.example" -> {
+                        if (req.method == "HEAD") {
+                            fakeResponse(req, 405, protocol = Protocol.HTTP_2)
+                        } else {
+                            fakeResponse(req, 200, body = healthyHtml, protocol = Protocol.HTTP_2)
+                        }
+                    }
+                    "redirect.example" -> {
+                        val redirectedReq = req.newBuilder().url("https://shady-ads.other/landing").build()
+                        fakeResponse(redirectedReq, 200, protocol = Protocol.HTTP_1_1)
+                    }
+                    "parked.example" -> {
+                        if (req.method == "HEAD") {
+                            fakeResponse(req, 405, protocol = Protocol.HTTP_1_1)
+                        } else {
+                            fakeResponse(req, 200, body = parkedHtml, protocol = Protocol.HTTP_1_1)
+                        }
+                    }
+                    else -> throw IOException("unknown host")
+                }
+            }
+            .build()
+
+        val scanner = ExtensionStoreScanner(
+            probeClient = client,
+            canProbeNetwork = { true },
+            ioDispatcher = Dispatchers.Unconfined,
+            elapsedRealtimeMs = { 100L },
+            wallClockMs = { 10_000L },
+        )
+
+        val candidates = listOf(
+            candidate(
+                pkgName = "parked",
+                versionCode = 50,
+                sources = listOf(CandidateSource(1L, "Parked", "en", "https://parked.example")),
+            ),
+            candidate(
+                pkgName = "redirect",
+                versionCode = 50,
+                sources = listOf(CandidateSource(2L, "Redirect", "en", "https://redirect.example")),
+            ),
+            candidate(
+                pkgName = "healthy",
+                versionCode = 20,
+                sources = listOf(CandidateSource(3L, "Healthy", "en", "https://healthy.example")),
+            ),
+        )
+
+        val results = scanner.scan(
+            candidates = candidates,
+            installedPkgNames = emptySet(),
+            enabledLanguages = setOf("en"),
+            showNsfwSource = false,
+            supportsLibVersion = { it == 17.0 },
+            latestSupportedLibVersion = 17.0,
+        )
+
+        assertEquals(listOf("healthy", "redirect", "parked"), results.map { it.candidate.pkgName })
+        assertTrue(results[0].qualityScore > results[1].qualityScore)
+        assertTrue(results[1].qualityScore > results[2].qualityScore)
+        assertTrue(results[0].overallScore > results[1].overallScore)
+        assertTrue(results[1].overallScore > results[2].overallScore)
+        assertTrue("HTTP/2" in results[0].reasons)
+        assertTrue("HD" in results[0].reasons)
+        assertTrue("Redirect" in results[1].reasons)
+        assertTrue("Parked/error" in results[2].reasons)
+
+        val expectedComposite = (
+            0.40f *
+                results[0].stabilityScore +
+                0.35f *
+                results[0].qualityScore +
+                0.25f *
+                results[0].contentScore
+            ).coerceIn(0f, 100f)
+        assertEquals(expectedComposite, results[0].overallScore, 0.01f)
     }
 }

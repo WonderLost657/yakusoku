@@ -35,8 +35,10 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
+import tachiyomi.domain.ytie.model.SourceQualityStat
 import tachiyomi.domain.ytie.model.SourceUsageStat
 import java.io.IOException
 import java.util.Locale
@@ -49,6 +51,7 @@ data class PreScoredCandidate(
     val primaryHttpsUrl: String?,
     val contentScore: Float,
     val stabilityScore: Float,
+    val qualityScore: Float = 0f,
     val baseOverallScore: Float,
     val baseReasons: List<String>,
 )
@@ -57,6 +60,13 @@ data class ProbeResult(
     val status: ProbeStatus,
     val latencyMs: Long? = null,
     val httpCode: Int? = null,
+    val protocol: Protocol? = null,
+    val crossDomainRedirect: Boolean = false,
+    val isParkedOrErrorShell: Boolean = false,
+    val isTinyNonJson: Boolean = false,
+    val hasCatalogStructure: Boolean = false,
+    val hasHdHint: Boolean = false,
+    val hasSubDubHint: Boolean = false,
 )
 
 /**
@@ -99,6 +109,7 @@ class ExtensionStoreScanner(
         supportsLibVersion: (Double) -> Boolean,
         latestSupportedLibVersion: Double,
         usageStats: List<SourceUsageStat> = emptyList(),
+        sourceQualityStats: Map<Long, SourceQualityStat> = emptyMap(),
         deviceLocaleLang: String = Locale.getDefault().language,
     ): List<RecommendedExtension> {
         val shortlisted = preScoreCandidates(
@@ -109,6 +120,7 @@ class ExtensionStoreScanner(
             supportsLibVersion = supportsLibVersion,
             latestSupportedLibVersion = latestSupportedLibVersion,
             usageStats = usageStats,
+            sourceQualityStats = sourceQualityStats,
             deviceLocaleLang = deviceLocaleLang,
             shortlistSize = shortlistSize,
         )
@@ -123,6 +135,7 @@ class ExtensionStoreScanner(
                         overallScore = scored.baseOverallScore,
                         contentScore = scored.contentScore,
                         stabilityScore = scored.stabilityScore,
+                        qualityScore = scored.qualityScore,
                         probeStatus = ProbeStatus.SKIPPED,
                         latencyMs = null,
                         reasons = scored.baseReasons.take(MAX_REASONS),
@@ -161,7 +174,7 @@ class ExtensionStoreScanner(
         }
 
         val sorted = combined.sortedWith(
-            compareBy<RecommendedExtension> { rankTier(it.probeStatus) }
+            compareBy<RecommendedExtension> { rankTier(it) }
                 .thenByDescending { it.overallScore }
                 .thenBy { it.latencyMs ?: Long.MAX_VALUE }
                 .thenBy { it.candidate.name.lowercase(Locale.ROOT) },
@@ -177,8 +190,12 @@ class ExtensionStoreScanner(
         return filtered.take(maxResults)
     }
 
-    private fun rankTier(status: ProbeStatus): Int = when (status) {
-        ProbeStatus.LIVE -> 0
+    private fun rankTier(ext: RecommendedExtension): Int = when (ext.probeStatus) {
+        ProbeStatus.LIVE -> when {
+            "Parked/error" in ext.reasons -> 2
+            "Redirect" in ext.reasons -> 1
+            else -> 0
+        }
         ProbeStatus.SKIPPED -> 1
         ProbeStatus.BLOCKED_OR_CHALLENGED -> 2
         ProbeStatus.UNREACHABLE -> 3
@@ -209,18 +226,69 @@ class ExtensionStoreScanner(
             }
         }
 
+        val probeQualityExtras = mutableListOf<String>()
+        val qualityScore = when (probe.status) {
+            ProbeStatus.LIVE -> {
+                if (probe.isParkedOrErrorShell) {
+                    probeQualityExtras.add("Parked/error")
+                    if (probe.crossDomainRedirect) probeQualityExtras.add("Redirect")
+                    (scored.qualityScore - PARKED_QUALITY_PENALTY).coerceIn(0f, 35f)
+                } else {
+                    var delta = 0f
+                    when (probe.protocol) {
+                        Protocol.HTTP_2 -> {
+                            delta += 8f
+                            probeQualityExtras.add("HTTP/2")
+                        }
+                        Protocol.QUIC -> {
+                            delta += 8f
+                            probeQualityExtras.add("HTTP/3")
+                        }
+                        else -> Unit
+                    }
+                    if (probe.crossDomainRedirect) {
+                        delta -= CROSS_DOMAIN_REDIRECT_PENALTY
+                        probeQualityExtras.add("Redirect")
+                    }
+                    if (probe.isTinyNonJson) {
+                        delta -= TINY_NON_JSON_PENALTY
+                    }
+                    if (probe.hasCatalogStructure) {
+                        delta += 4f
+                    }
+                    if (probe.hasHdHint) {
+                        delta += 3f
+                        probeQualityExtras.add("HD")
+                    }
+                    if (probe.hasSubDubHint) {
+                        delta += 2f
+                    }
+                    (scored.qualityScore + delta).coerceIn(0f, 100f)
+                }
+            }
+            ProbeStatus.SKIPPED -> scored.qualityScore
+            ProbeStatus.BLOCKED_OR_CHALLENGED -> (scored.qualityScore * 0.70f).coerceIn(0f, 70f)
+            ProbeStatus.UNREACHABLE -> (scored.qualityScore * 0.40f).coerceIn(0f, 40f)
+        }
+
+        val weighted = 0.40f * stabilityScore + 0.35f * qualityScore + 0.25f * scored.contentScore
         val overall = when (probe.status) {
-            ProbeStatus.LIVE -> (scored.contentScore * 0.40f + stabilityScore * 0.60f).coerceIn(0f, 100f)
+            ProbeStatus.LIVE -> if (probe.isParkedOrErrorShell) {
+                (weighted * 0.45f).coerceIn(0f, 45f)
+            } else {
+                weighted.coerceIn(0f, 100f)
+            }
             ProbeStatus.SKIPPED -> scored.baseOverallScore
-            ProbeStatus.BLOCKED_OR_CHALLENGED ->
-                ((scored.contentScore * 0.35f + stabilityScore * 0.65f) * 0.65f).coerceIn(0f, 55f)
-            ProbeStatus.UNREACHABLE ->
-                ((scored.contentScore * 0.25f + stabilityScore * 0.75f) * 0.35f).coerceIn(0f, 30f)
+            ProbeStatus.BLOCKED_OR_CHALLENGED -> (weighted * 0.65f).coerceIn(0f, 55f)
+            ProbeStatus.UNREACHABLE -> (weighted * 0.35f).coerceIn(0f, 30f)
         }
 
         val reasons = buildList {
             add(probeReason)
-            addAll(scored.baseReasons)
+            addAll(probeQualityExtras.filter { it == "Parked/error" || it == "Redirect" })
+            addAll(scored.baseReasons.filter { it == "Past errors" })
+            addAll(probeQualityExtras.filter { it != "Parked/error" && it != "Redirect" })
+            addAll(scored.baseReasons.filter { it != "Past errors" })
         }.distinct().take(MAX_REASONS)
 
         return RecommendedExtension(
@@ -228,6 +296,7 @@ class ExtensionStoreScanner(
             overallScore = overall,
             contentScore = scored.contentScore,
             stabilityScore = stabilityScore,
+            qualityScore = qualityScore,
             probeStatus = probe.status,
             latencyMs = probe.latencyMs,
             reasons = reasons,
@@ -271,17 +340,40 @@ class ExtensionStoreScanner(
             val startMs = elapsedRealtimeMs()
             probeClient.newCall(headRequest).execute().use { response ->
                 val latency = (elapsedRealtimeMs() - startMs).coerceAtLeast(0L)
+                val crossDomain = isCrossDomainRedirect(httpUrl, response)
                 if (!response.request.url.isHttps) {
-                    return ProbeResult(ProbeStatus.UNREACHABLE, latency, response.code)
+                    return ProbeResult(
+                        status = ProbeStatus.UNREACHABLE,
+                        latencyMs = latency,
+                        httpCode = response.code,
+                        protocol = response.protocol,
+                        crossDomainRedirect = crossDomain,
+                    )
                 }
                 when {
                     response.code == 405 || response.code == 501 -> executeGetProbe(httpUrl)
-                    isChallengeHeader(
-                        response,
-                    ) -> ProbeResult(ProbeStatus.BLOCKED_OR_CHALLENGED, latency, response.code)
-                    response.code in 200..399 -> ProbeResult(ProbeStatus.LIVE, latency, response.code)
+                    isChallengeHeader(response) -> ProbeResult(
+                        status = ProbeStatus.BLOCKED_OR_CHALLENGED,
+                        latencyMs = latency,
+                        httpCode = response.code,
+                        protocol = response.protocol,
+                        crossDomainRedirect = crossDomain,
+                    )
+                    response.code in 200..399 -> ProbeResult(
+                        status = ProbeStatus.LIVE,
+                        latencyMs = latency,
+                        httpCode = response.code,
+                        protocol = response.protocol,
+                        crossDomainRedirect = crossDomain,
+                    )
                     response.code == 403 || response.code == 503 -> executeGetProbe(httpUrl, fallbackLatency = latency)
-                    else -> ProbeResult(ProbeStatus.UNREACHABLE, latency, response.code)
+                    else -> ProbeResult(
+                        status = ProbeStatus.UNREACHABLE,
+                        latencyMs = latency,
+                        httpCode = response.code,
+                        protocol = response.protocol,
+                        crossDomainRedirect = crossDomain,
+                    )
                 }
             }
         } catch (e: CancellationException) {
@@ -304,23 +396,71 @@ class ExtensionStoreScanner(
         val startMs = elapsedRealtimeMs()
         return probeClient.newCall(getRequest).execute().use { response ->
             val latency = (elapsedRealtimeMs() - startMs).coerceAtLeast(0L)
+            val crossDomain = isCrossDomainRedirect(httpUrl, response)
             if (!response.request.url.isHttps) {
-                return ProbeResult(ProbeStatus.UNREACHABLE, latency, response.code)
+                return ProbeResult(
+                    status = ProbeStatus.UNREACHABLE,
+                    latencyMs = latency,
+                    httpCode = response.code,
+                    protocol = response.protocol,
+                    crossDomainRedirect = crossDomain,
+                )
             }
             val snippet = readBoundedSnippet(response)
+            val isJson = response.header("Content-Type")?.contains("json", ignoreCase = true) == true
+            val isParked = isParkedOrErrorShell(snippet)
+            val isTinyNonJson = !isJson && snippet.trim().length < MIN_HEALTHY_BODY_CHARS
+            val hasCatalogStructure = !isParked && (isJson || CATALOG_STRUCTURE_REGEX.containsMatchIn(snippet))
+            val hasHdHint = !isParked && HD_CUE_REGEX.containsMatchIn(snippet)
+            val hasSubDubHint = !isParked && SUB_DUB_REGEX.containsMatchIn(snippet)
             val challenged = isChallengeHeader(response) || isChallengeBody(snippet)
             when {
                 challenged && (response.code == 403 || response.code == 503 || response.code == 429) ->
-                    ProbeResult(ProbeStatus.BLOCKED_OR_CHALLENGED, latency, response.code)
+                    ProbeResult(
+                        status = ProbeStatus.BLOCKED_OR_CHALLENGED,
+                        latencyMs = latency,
+                        httpCode = response.code,
+                        protocol = response.protocol,
+                        crossDomainRedirect = crossDomain,
+                    )
                 response.code == 403 || response.code == 503 ->
-                    ProbeResult(ProbeStatus.BLOCKED_OR_CHALLENGED, fallbackLatency ?: latency, response.code)
+                    ProbeResult(
+                        status = ProbeStatus.BLOCKED_OR_CHALLENGED,
+                        latencyMs = fallbackLatency ?: latency,
+                        httpCode = response.code,
+                        protocol = response.protocol,
+                        crossDomainRedirect = crossDomain,
+                    )
                 response.code in 200..399 ->
                     if (isChallengeHeader(response)) {
-                        ProbeResult(ProbeStatus.BLOCKED_OR_CHALLENGED, latency, response.code)
+                        ProbeResult(
+                            status = ProbeStatus.BLOCKED_OR_CHALLENGED,
+                            latencyMs = latency,
+                            httpCode = response.code,
+                            protocol = response.protocol,
+                            crossDomainRedirect = crossDomain,
+                        )
                     } else {
-                        ProbeResult(ProbeStatus.LIVE, latency, response.code)
+                        ProbeResult(
+                            status = ProbeStatus.LIVE,
+                            latencyMs = latency,
+                            httpCode = response.code,
+                            protocol = response.protocol,
+                            crossDomainRedirect = crossDomain,
+                            isParkedOrErrorShell = isParked,
+                            isTinyNonJson = isTinyNonJson,
+                            hasCatalogStructure = hasCatalogStructure,
+                            hasHdHint = hasHdHint,
+                            hasSubDubHint = hasSubDubHint,
+                        )
                     }
-                else -> ProbeResult(ProbeStatus.UNREACHABLE, latency, response.code)
+                else -> ProbeResult(
+                    status = ProbeStatus.UNREACHABLE,
+                    latencyMs = latency,
+                    httpCode = response.code,
+                    protocol = response.protocol,
+                    crossDomainRedirect = crossDomain,
+                )
             }
         }
     }
@@ -349,7 +489,17 @@ class ExtensionStoreScanner(
         const val CACHE_TTL_MS = 15L * 60L * 1000L
         const val CACHE_MAX_ENTRIES = 128
         const val MAX_GET_BYTES = 16L * 1024L
-        private const val MAX_REASONS = 4
+        private const val MAX_REASONS = 5
+        private const val MIN_HEALTHY_BODY_CHARS = 512
+        private const val PARKED_QUALITY_PENALTY = 45f
+        private const val CROSS_DOMAIN_REDIRECT_PENALTY = 28f
+        private const val TINY_NON_JSON_PENALTY = 12f
+        private val CATALOG_STRUCTURE_REGEX = Regex(
+            """<(?:article|main)\b|class\s*=\s*["'][^"']*(?:card|episode|chapter|catalog|anime|manga)""",
+            RegexOption.IGNORE_CASE,
+        )
+        private val HD_CUE_REGEX = Regex("""\b(?:1080p|full\s*hd|hd)\b""", RegexOption.IGNORE_CASE)
+        private val SUB_DUB_REGEX = Regex("""\bsub\b.*\bdub\b|\bdub\b.*\bsub\b""", RegexOption.IGNORE_CASE)
 
         fun create(
             context: Context,
@@ -394,6 +544,7 @@ class ExtensionStoreScanner(
             supportsLibVersion: (Double) -> Boolean,
             latestSupportedLibVersion: Double,
             usageStats: List<SourceUsageStat> = emptyList(),
+            sourceQualityStats: Map<Long, SourceQualityStat> = emptyMap(),
             deviceLocaleLang: String = Locale.getDefault().language,
             shortlistSize: Int = SHORTLIST_SIZE,
         ): List<PreScoredCandidate> {
@@ -429,6 +580,7 @@ class ExtensionStoreScanner(
                     preferredLanguages = preferredLanguages,
                     latestSupportedLibVersion = latestSupportedLibVersion,
                     usageBySourceId = usageBySourceId,
+                    sourceQualityStats = sourceQualityStats,
                 )
             }.sortedWith(
                 compareByDescending<PreScoredCandidate> { it.baseOverallScore }
@@ -473,6 +625,7 @@ class ExtensionStoreScanner(
             preferredLanguages: Set<String>,
             latestSupportedLibVersion: Double,
             usageBySourceId: Map<Long, Long>,
+            sourceQualityStats: Map<Long, SourceQualityStat>,
         ): PreScoredCandidate {
             val validHttpsUrls = candidate.sources.mapNotNull { source ->
                 val trimmed = source.baseUrl.trim()
@@ -496,13 +649,8 @@ class ExtensionStoreScanner(
             val torrentPenalty = if (candidate.isTorrent) 12f else 0f
             val contentScore = (sourceScore + hostScore + multiLangBonus - torrentPenalty).coerceIn(0f, 100f)
 
-            val libVersionBonus = if (
-                latestSupportedLibVersion > 0.0 && candidate.libVersion >= latestSupportedLibVersion
-            ) {
-                28f
-            } else {
-                12f
-            }
+            val isLatestLib = latestSupportedLibVersion > 0.0 && candidate.libVersion >= latestSupportedLibVersion
+            val libVersionBonus = if (isLatestLib) 28f else 12f
             val versionScore = (ln(1.0 + candidate.versionCode.coerceAtLeast(0L).toDouble()) / ln(1.0 + 80.0))
                 .toFloat()
                 .coerceIn(0f, 1f) *
@@ -521,19 +669,86 @@ class ExtensionStoreScanner(
             }
             val stabilityScore = (libVersionBonus + versionScore + httpsScore + historyBonus).coerceIn(0f, 100f)
 
-            val baseOverallScore = (contentScore * 0.45f + stabilityScore * 0.55f).coerceIn(0f, 100f)
+            val cleanHostBonus = if (distinctHosts.isNotEmpty() && distinctHosts.none { it == "localhost" }) {
+                10f
+            } else {
+                0f
+            }
+            val httpsHygieneScore = httpsRatio * 35f + cleanHostBonus
+            val libQuality = if (isLatestLib) 20f else 9f
+            val maturityQuality = if (candidate.versionCode <= 1L) {
+                4f
+            } else {
+                (ln(1.0 + candidate.versionCode.toDouble()) / ln(1.0 + 80.0)).toFloat().coerceIn(0f, 1f) * 20f
+            }
+            val matchingQualityStats = candidate.sources.mapNotNull { sourceQualityStats[it.id] }
+            var observedDelta = 0f
+            var peakResolutionP: Int? = null
+            var hasLowBufferHistory = false
+            var hasHighErrorHistory = false
+            if (matchingQualityStats.isNotEmpty()) {
+                val totalWeight = matchingQualityStats.sumOf { it.sessionCount.coerceAtLeast(1L) }.toFloat()
+                val errorFreeRatio = matchingQualityStats.sumOf {
+                    (it.errorFreeRatio.coerceIn(0f, 1f) * it.sessionCount.coerceAtLeast(1L)).toDouble()
+                }.toFloat() /
+                    totalWeight
+                val lowBufferRatio = matchingQualityStats.sumOf {
+                    (it.lowBufferRatio.coerceIn(0f, 1f) * it.sessionCount.coerceAtLeast(1L)).toDouble()
+                }.toFloat() /
+                    totalWeight
+                peakResolutionP = matchingQualityStats.mapNotNull { it.peakResolutionP }.maxOrNull()
+
+                observedDelta += when {
+                    peakResolutionP == null -> 0f
+                    peakResolutionP >= 2160 -> 12f
+                    peakResolutionP >= 1080 -> 10f
+                    peakResolutionP >= 720 -> 5f
+                    else -> 0f
+                }
+                observedDelta += when {
+                    errorFreeRatio >= 0.90f -> 5f
+                    errorFreeRatio >= 0.80f -> 0f
+                    errorFreeRatio >= 0.60f -> -10f
+                    else -> {
+                        hasHighErrorHistory = true
+                        -25f
+                    }
+                }
+                observedDelta += when {
+                    lowBufferRatio >= 0.85f -> {
+                        hasLowBufferHistory = true
+                        4f
+                    }
+                    lowBufferRatio >= 0.50f -> 0f
+                    else -> -10f
+                }
+            }
+            val qualityScore = (httpsHygieneScore + libQuality + maturityQuality + observedDelta).coerceIn(0f, 100f)
+
+            val baseOverallScore = (
+                0.40f *
+                    stabilityScore +
+                    0.35f *
+                    qualityScore +
+                    0.25f *
+                    contentScore
+                ).coerceIn(0f, 100f)
 
             val reasons = buildList {
+                if (hasHighErrorHistory) add("Past errors")
+                if (peakResolutionP != null && peakResolutionP >= 720) add("${peakResolutionP}p history")
+                if (hasLowBufferHistory) add("Low buffering")
                 if (sourceCount > 1) {
                     add("$sourceCount sources")
                 } else if (sourceCount == 1) {
                     add("1 source")
                 }
+                if (historySessions > 0L) add("Previously used")
+                if (httpsRatio == 1f && sourceCount > 0) add("Clean HTTPS")
                 if (isMultiLang) add("Multi-lang")
-                if (candidate.versionCode >= 10L && candidate.libVersion >= latestSupportedLibVersion) {
+                if (candidate.versionCode >= 10L && isLatestLib) {
                     add("Actively updated")
                 }
-                if (historySessions > 0L) add("Previously used")
                 if (candidate.isTorrent) add("Torrent")
             }
 
@@ -542,6 +757,7 @@ class ExtensionStoreScanner(
                 primaryHttpsUrl = primaryHttpsUrl,
                 contentScore = contentScore,
                 stabilityScore = stabilityScore,
+                qualityScore = qualityScore,
                 baseOverallScore = baseOverallScore,
                 baseReasons = reasons,
             )
@@ -564,6 +780,38 @@ class ExtensionStoreScanner(
                         "sucuri" in server ||
                         response.header("cf-ray") != null
                     )
+        }
+
+        private fun isCrossDomainRedirect(
+            originalUrl: okhttp3.HttpUrl,
+            response: Response,
+        ): Boolean {
+            val finalHost = response.request.url.host.lowercase(Locale.ROOT)
+            val originalHost = originalUrl.host.lowercase(Locale.ROOT)
+            if (finalHost == originalHost) return false
+            return registrableHost(finalHost) != registrableHost(originalHost)
+        }
+
+        private fun registrableHost(host: String): String {
+            val cleaned = host.removePrefix("www.").trimEnd('.')
+            val parts = cleaned.split('.').filter { it.isNotEmpty() }
+            return if (parts.size >= 2) "${parts[parts.size - 2]}.${parts[parts.size - 1]}" else cleaned
+        }
+
+        private fun isParkedOrErrorShell(snippet: String): Boolean {
+            if (snippet.isBlank()) return false
+            val lower = snippet.lowercase(Locale.ROOT)
+            return "domain for sale" in lower ||
+                "buy this domain" in lower ||
+                "this domain is parked" in lower ||
+                "parked free" in lower ||
+                "sedoparking" in lower ||
+                "under maintenance" in lower ||
+                "scheduled maintenance" in lower ||
+                "502 bad gateway" in lower ||
+                "503 service unavailable" in lower ||
+                "account suspended" in lower ||
+                "default web site page" in lower
         }
 
         private fun isChallengeBody(snippet: String): Boolean {

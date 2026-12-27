@@ -294,6 +294,7 @@ internal data object MangaHomeTab : Tab {
                                             onCardClick = { item -> navigator.push(MangaScreen(item.mangaId)) },
                                             onResumeClick = resumeReading,
                                             onOpenHistory = openHistory,
+                                            onDismissClick = screenModel::dismissContinueReading,
                                             modifier = constrainedModifier,
                                         )
                                     }

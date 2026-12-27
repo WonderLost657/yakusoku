@@ -62,6 +62,7 @@ data class RecommendedExtension(
     val overallScore: Float,
     val contentScore: Float,
     val stabilityScore: Float,
+    val qualityScore: Float = 0f,
     val probeStatus: ProbeStatus,
     val latencyMs: Long?,
     val reasons: List<String>,
