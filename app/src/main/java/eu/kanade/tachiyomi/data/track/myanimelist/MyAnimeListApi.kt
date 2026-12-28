@@ -16,6 +16,9 @@ import eu.kanade.tachiyomi.data.track.myanimelist.dto.MALOAuth
 import eu.kanade.tachiyomi.data.track.myanimelist.dto.MALSearchResult
 import eu.kanade.tachiyomi.data.track.myanimelist.dto.MALUser
 import eu.kanade.tachiyomi.data.track.myanimelist.dto.MALUserSearchResult
+import eu.kanade.tachiyomi.data.ytie.tracker.TrackerMediaType
+import eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteEntry
+import eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteStatus
 import eu.kanade.tachiyomi.network.DELETE
 import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.network.POST
@@ -24,6 +27,8 @@ import eu.kanade.tachiyomi.network.parseAs
 import eu.kanade.tachiyomi.util.PkceUtil
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.FormBody
 import okhttp3.Headers
@@ -33,6 +38,7 @@ import okhttp3.RequestBody
 import tachiyomi.core.common.util.lang.withIOContext
 import uy.kohesive.injekt.injectLazy
 import java.text.SimpleDateFormat
+import java.time.OffsetDateTime
 import java.util.Locale
 import tachiyomi.domain.track.anime.model.AnimeTrack as DomainAnimeTrack
 import tachiyomi.domain.track.manga.model.MangaTrack as DomainMangaTrack
@@ -320,6 +326,56 @@ class MyAnimeListApi(
         }
     }
 
+    suspend fun getUserAnimeTasteList(maxEntries: Int = 500): List<TrackerTasteEntry> {
+        val initialUrl = "$BASE_API_URL/users/@me/animelist".toUri().buildUpon()
+            .appendQueryParameter("fields", "list_status,genres,studios,media_type,num_episodes")
+            .appendQueryParameter("limit", TASTE_LIST_PAGE_LIMIT.toString())
+            .appendQueryParameter("nsfw", "true")
+            .build()
+            .toString()
+        return fetchTasteList(initialUrl, TrackerMediaType.ANIME, maxEntries)
+    }
+
+    suspend fun getUserMangaTasteList(maxEntries: Int = 500): List<TrackerTasteEntry> {
+        val initialUrl = "$BASE_API_URL/users/@me/mangalist".toUri().buildUpon()
+            .appendQueryParameter("fields", "list_status,genres,media_type,num_chapters")
+            .appendQueryParameter("limit", TASTE_LIST_PAGE_LIMIT.toString())
+            .appendQueryParameter("nsfw", "true")
+            .build()
+            .toString()
+        return fetchTasteList(initialUrl, TrackerMediaType.MANGA, maxEntries)
+    }
+
+    private suspend fun fetchTasteList(
+        initialUrl: String,
+        mediaType: TrackerMediaType,
+        maxEntries: Int,
+    ): List<TrackerTasteEntry> = withIOContext {
+        if (maxEntries <= 0) return@withIOContext emptyList()
+        val deduped = linkedMapOf<Long, TrackerTasteEntry>()
+        val seenUrls = mutableSetOf<String>()
+        var nextUrl: String? = initialUrl
+
+        while (!nextUrl.isNullOrBlank() && deduped.size < maxEntries && seenUrls.add(nextUrl)) {
+            val request = Request.Builder()
+                .url(nextUrl)
+                .get()
+                .build()
+            val page = with(json) {
+                authClient.newCall(request)
+                    .awaitSuccess()
+                    .parseAs<MALTasteListPage>()
+            }
+            val parsed = parseTasteListPage(page, mediaType, trackId)
+            for (entry in parsed) {
+                if (deduped.size >= maxEntries && entry.remoteId !in deduped) break
+                deduped[entry.remoteId] = entry
+            }
+            nextUrl = page.paging?.next?.takeIf { it.isNotBlank() }
+        }
+        deduped.values.toList()
+    }
+
     private suspend fun getListPage(offset: Int): MALUserSearchResult {
         return withIOContext {
             val urlBuilder = "$BASE_API_URL/users/@me/mangalist".toUri().buildUpon()
@@ -386,8 +442,74 @@ class MyAnimeListApi(
         private const val BASE_API_URL = "https://api.myanimelist.net/v2"
 
         private const val LIST_PAGINATION_AMOUNT = 250
+        private const val TASTE_LIST_PAGE_LIMIT = 100
 
         private var codeVerifier: String = ""
+
+        internal fun normalizeMalScore(score: Int): Double? {
+            return if (score <= 0) null else (score * 10.0).coerceIn(0.0, 100.0)
+        }
+
+        internal fun mapMalTasteStatus(status: String?, isRepeating: Boolean): TrackerTasteStatus? {
+            if (isRepeating) return TrackerTasteStatus.REPEATING
+            return when (status?.lowercase()) {
+                "watching", "reading" -> TrackerTasteStatus.CURRENT
+                "completed" -> TrackerTasteStatus.COMPLETED
+                "on_hold" -> TrackerTasteStatus.PAUSED
+                "dropped" -> TrackerTasteStatus.DROPPED
+                "plan_to_watch", "plan_to_read" -> TrackerTasteStatus.PLANNING
+                else -> null
+            }
+        }
+
+        internal fun parseTasteListPage(
+            page: MALTasteListPage,
+            mediaType: TrackerMediaType,
+            trackerId: Long,
+            trackerName: String = "MyAnimeList",
+        ): List<TrackerTasteEntry> {
+            return page.data.mapNotNull { item ->
+                val listStatus = item.listStatus ?: return@mapNotNull null
+                val isRepeating = when (mediaType) {
+                    TrackerMediaType.ANIME -> listStatus.isRewatching
+                    TrackerMediaType.MANGA -> listStatus.isRereading
+                }
+                val status = mapMalTasteStatus(listStatus.status, isRepeating) ?: return@mapNotNull null
+                val node = item.node
+                val progress = when (mediaType) {
+                    TrackerMediaType.ANIME -> listStatus.numEpisodesWatched
+                    TrackerMediaType.MANGA -> listStatus.numChaptersRead
+                }.coerceAtLeast(0)
+                val totalUnits = when (mediaType) {
+                    TrackerMediaType.ANIME -> node.numEpisodes
+                    TrackerMediaType.MANGA -> node.numChapters
+                }.coerceAtLeast(0)
+                val updatedAtUtcMs = listStatus.updatedAt?.takeIf { it.isNotBlank() }?.let { raw ->
+                    runCatching { OffsetDateTime.parse(raw).toInstant().toEpochMilli() }.getOrNull()
+                }
+                TrackerTasteEntry(
+                    trackerId = trackerId,
+                    trackerName = trackerName,
+                    mediaType = mediaType,
+                    remoteId = node.id,
+                    anilistId = null,
+                    malId = node.id,
+                    title = node.title,
+                    status = status,
+                    normalizedScore = normalizeMalScore(listStatus.score),
+                    progress = progress,
+                    totalUnits = totalUnits,
+                    repeatCount = if (isRepeating) 1 else 0,
+                    genres = node.genres.mapNotNull { it.name?.trim()?.takeIf(String::isNotBlank) }.distinct(),
+                    tags = emptyList(),
+                    studiosOrAuthors = node.studios.mapNotNull {
+                        it.name?.trim()?.takeIf(String::isNotBlank)
+                    }.distinct(),
+                    format = node.mediaType?.takeIf { it.isNotBlank() }?.uppercase(),
+                    updatedAtUtcMs = updatedAtUtcMs,
+                )
+            }
+        }
 
         fun authUrl(): Uri = "$BASE_OAUTH_URL/authorize".toUri().buildUpon()
             .appendQueryParameter("client_id", CLIENT_ID)
@@ -428,3 +550,56 @@ class MyAnimeListApi(
         }
     }
 }
+
+@Serializable
+internal data class MALTasteListPage(
+    val data: List<MALTasteListItem> = emptyList(),
+    val paging: MALTastePaging? = null,
+)
+
+@Serializable
+internal data class MALTastePaging(
+    val next: String? = null,
+)
+
+@Serializable
+internal data class MALTasteListItem(
+    val node: MALTasteListNode,
+    @SerialName("list_status")
+    val listStatus: MALTasteListStatus? = null,
+)
+
+@Serializable
+internal data class MALTasteListNode(
+    val id: Long,
+    val title: String = "",
+    @SerialName("media_type")
+    val mediaType: String? = null,
+    @SerialName("num_episodes")
+    val numEpisodes: Int = 0,
+    @SerialName("num_chapters")
+    val numChapters: Int = 0,
+    val genres: List<MALTasteNamedItem> = emptyList(),
+    val studios: List<MALTasteNamedItem> = emptyList(),
+)
+
+@Serializable
+internal data class MALTasteNamedItem(
+    val name: String? = null,
+)
+
+@Serializable
+internal data class MALTasteListStatus(
+    val status: String? = null,
+    val score: Int = 0,
+    @SerialName("num_episodes_watched")
+    val numEpisodesWatched: Int = 0,
+    @SerialName("num_chapters_read")
+    val numChaptersRead: Int = 0,
+    @SerialName("is_rewatching")
+    val isRewatching: Boolean = false,
+    @SerialName("is_rereading")
+    val isRereading: Boolean = false,
+    @SerialName("updated_at")
+    val updatedAt: String? = null,
+)

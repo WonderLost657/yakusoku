@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.core.net.toUri
 import eu.kanade.tachiyomi.data.database.models.anime.AnimeTrack
 import eu.kanade.tachiyomi.data.database.models.manga.MangaTrack
+import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.data.track.anilist.dto.ALAddEntryResult
 import eu.kanade.tachiyomi.data.track.anilist.dto.ALCurrentUserResult
 import eu.kanade.tachiyomi.data.track.anilist.dto.ALOAuth
@@ -11,11 +12,16 @@ import eu.kanade.tachiyomi.data.track.anilist.dto.ALSearchResult
 import eu.kanade.tachiyomi.data.track.anilist.dto.ALUserListEntryQueryResult
 import eu.kanade.tachiyomi.data.track.model.AnimeTrackSearch
 import eu.kanade.tachiyomi.data.track.model.MangaTrackSearch
+import eu.kanade.tachiyomi.data.ytie.tracker.TrackerMediaType
+import eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteEntry
+import eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteStatus
 import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.network.awaitSuccess
 import eu.kanade.tachiyomi.network.interceptor.rateLimit
 import eu.kanade.tachiyomi.network.jsonMime
 import eu.kanade.tachiyomi.network.parseAs
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -573,6 +579,69 @@ class AnilistApi(val client: OkHttpClient, interceptor: AnilistInterceptor) {
         return ALOAuth(token, "Bearer", System.currentTimeMillis() + 31536000000, 31536000000)
     }
 
+    suspend fun getUserTasteList(userId: Int, mediaType: TrackerMediaType): List<TrackerTasteEntry> {
+        return withIOContext {
+            val query = """
+            |query UserTasteList(${'$'}userId: Int!, ${'$'}type: MediaType!) {
+                |MediaListCollection(userId: ${'$'}userId, type: ${'$'}type) {
+                    |lists {
+                        |entries {
+                            |status
+                            |score(format: POINT_100)
+                            |progress
+                            |repeat
+                            |updatedAt
+                            |media {
+                                |id
+                                |idMal
+                                |title {
+                                    |english
+                                    |romaji
+                                    |userPreferred
+                                |}
+                                |format
+                                |episodes
+                                |chapters
+                                |genres
+                                |tags {
+                                    |name
+                                    |rank
+                                    |isMediaSpoiler
+                                    |isGeneralSpoiler
+                                |}
+                                |studios(isMain: true) {
+                                    |nodes {
+                                        |name
+                                    |}
+                                |}
+                            |}
+                        |}
+                    |}
+                |}
+            |}
+            |
+            """.trimMargin()
+            val payload = buildJsonObject {
+                put("query", query)
+                putJsonObject("variables") {
+                    put("userId", userId)
+                    put("type", mediaType.name)
+                }
+            }
+            with(json) {
+                val result = authClient.newCall(
+                    POST(
+                        API_URL,
+                        body = payload.toString().toRequestBody(jsonMime),
+                    ),
+                )
+                    .awaitSuccess()
+                    .parseAs<ALTasteCollectionResult>()
+                parseUserTasteCollection(result, mediaType)
+            }
+        }
+    }
+
     suspend fun getCurrentUser(): Pair<Int, String> {
         return withIOContext {
             val query = """
@@ -629,6 +698,7 @@ class AnilistApi(val client: OkHttpClient, interceptor: AnilistInterceptor) {
         private const val BASE_URL = "https://anilist.co/api/v2/"
         private const val BASE_MANGA_URL = "https://anilist.co/manga/"
         private const val BASE_ANIME_URL = "https://anilist.co/anime/"
+        private const val MIN_TASTE_TAG_RANK = 60
 
         fun mangaUrl(mediaId: Long): String {
             return BASE_MANGA_URL + mediaId
@@ -642,5 +712,154 @@ class AnilistApi(val client: OkHttpClient, interceptor: AnilistInterceptor) {
             .appendQueryParameter("client_id", CLIENT_ID)
             .appendQueryParameter("response_type", "token")
             .build()
+
+        internal fun mapTasteStatus(status: String?): TrackerTasteStatus? = when (status?.uppercase()) {
+            "CURRENT" -> TrackerTasteStatus.CURRENT
+            "COMPLETED" -> TrackerTasteStatus.COMPLETED
+            "PAUSED" -> TrackerTasteStatus.PAUSED
+            "DROPPED" -> TrackerTasteStatus.DROPPED
+            "PLANNING" -> TrackerTasteStatus.PLANNING
+            "REPEATING" -> TrackerTasteStatus.REPEATING
+            else -> null
+        }
+
+        internal fun parseUserTasteCollection(
+            result: ALTasteCollectionResult,
+            mediaType: TrackerMediaType,
+            trackerId: Long = TrackerManager.ANILIST,
+            trackerName: String = "AniList",
+        ): List<TrackerTasteEntry> {
+            val deduped = linkedMapOf<Long, TrackerTasteEntry>()
+            val lists = result.data?.mediaListCollection?.lists.orEmpty()
+            for (list in lists) {
+                for (item in list.entries.orEmpty()) {
+                    val status = mapTasteStatus(item.status) ?: continue
+                    val media = item.media
+                    val title = media.title.userPreferred?.takeIf { it.isNotBlank() }
+                        ?: media.title.english?.takeIf { it.isNotBlank() }
+                        ?: media.title.romaji.orEmpty()
+                    val normalizedScore = item.score
+                        .takeIf { it > 0.0 }
+                        ?.coerceIn(0.0, 100.0)
+                    val totalUnits = when (mediaType) {
+                        TrackerMediaType.ANIME -> media.episodes ?: 0
+                        TrackerMediaType.MANGA -> media.chapters ?: 0
+                    }
+                    val tags = media.tags
+                        .filter { !it.isMediaSpoiler && !it.isGeneralSpoiler && it.rank >= MIN_TASTE_TAG_RANK }
+                        .sortedByDescending { it.rank }
+                        .mapNotNull { it.name.takeIf(String::isNotBlank) }
+                        .distinct()
+                    val genres = media.genres
+                        .map { it.trim() }
+                        .filter { it.isNotBlank() }
+                        .distinct()
+                    val studios = media.studios?.nodes.orEmpty()
+                        .mapNotNull { it.name?.trim()?.takeIf(String::isNotBlank) }
+                        .distinct()
+                    val entry = TrackerTasteEntry(
+                        trackerId = trackerId,
+                        trackerName = trackerName,
+                        mediaType = mediaType,
+                        remoteId = media.id,
+                        anilistId = media.id,
+                        malId = media.idMal?.takeIf { it > 0L },
+                        title = title,
+                        status = status,
+                        normalizedScore = normalizedScore,
+                        progress = item.progress.coerceAtLeast(0),
+                        totalUnits = totalUnits.coerceAtLeast(0),
+                        repeatCount = item.repeat.coerceAtLeast(0),
+                        genres = genres,
+                        tags = tags,
+                        studiosOrAuthors = studios,
+                        format = media.format?.takeIf { it.isNotBlank() },
+                        updatedAtUtcMs = item.updatedAt?.takeIf { it > 0L }?.times(1000L),
+                    )
+                    val existing = deduped[media.id]
+                    if (existing == null || shouldReplaceTasteEntry(existing, entry)) {
+                        deduped[media.id] = entry
+                    }
+                }
+            }
+            return deduped.values.toList()
+        }
+
+        private fun shouldReplaceTasteEntry(existing: TrackerTasteEntry, candidate: TrackerTasteEntry): Boolean {
+            val existingUpdated = existing.updatedAtUtcMs ?: 0L
+            val candidateUpdated = candidate.updatedAtUtcMs ?: 0L
+            if (candidateUpdated != existingUpdated) return candidateUpdated > existingUpdated
+            if (candidate.normalizedScore != null && existing.normalizedScore == null) return true
+            return candidate.progress > existing.progress
+        }
     }
 }
+
+@Serializable
+internal data class ALTasteCollectionResult(
+    val data: ALTasteCollectionData? = null,
+)
+
+@Serializable
+internal data class ALTasteCollectionData(
+    @SerialName("MediaListCollection")
+    val mediaListCollection: ALTasteMediaListCollection? = null,
+)
+
+@Serializable
+internal data class ALTasteMediaListCollection(
+    val lists: List<ALTasteMediaListGroup>? = null,
+)
+
+@Serializable
+internal data class ALTasteMediaListGroup(
+    val entries: List<ALTasteMediaListEntry>? = null,
+)
+
+@Serializable
+internal data class ALTasteMediaListEntry(
+    val status: String? = null,
+    val score: Double = 0.0,
+    val progress: Int = 0,
+    val repeat: Int = 0,
+    val updatedAt: Long? = null,
+    val media: ALTasteMedia,
+)
+
+@Serializable
+internal data class ALTasteMedia(
+    val id: Long,
+    val idMal: Long? = null,
+    val title: ALTasteTitle = ALTasteTitle(),
+    val format: String? = null,
+    val episodes: Int? = null,
+    val chapters: Int? = null,
+    val genres: List<String> = emptyList(),
+    val tags: List<ALTasteTag> = emptyList(),
+    val studios: ALTasteStudios? = null,
+)
+
+@Serializable
+internal data class ALTasteTitle(
+    val english: String? = null,
+    val romaji: String? = null,
+    val userPreferred: String? = null,
+)
+
+@Serializable
+internal data class ALTasteTag(
+    val name: String = "",
+    val rank: Int = 0,
+    val isMediaSpoiler: Boolean = false,
+    val isGeneralSpoiler: Boolean = false,
+)
+
+@Serializable
+internal data class ALTasteStudios(
+    val nodes: List<ALTasteStudioNode>? = null,
+)
+
+@Serializable
+internal data class ALTasteStudioNode(
+    val name: String? = null,
+)

@@ -13,6 +13,7 @@ import eu.kanade.tachiyomi.data.track.MangaTracker
 import eu.kanade.tachiyomi.data.track.model.AnimeTrackSearch
 import eu.kanade.tachiyomi.data.track.model.MangaTrackSearch
 import eu.kanade.tachiyomi.data.track.myanimelist.dto.MALOAuth
+import eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteEntry
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.serialization.json.Json
@@ -54,7 +55,10 @@ class MyAnimeList(id: Long) :
     private val json: Json by injectLazy()
 
     private val interceptor by lazy { MyAnimeListInterceptor(this) }
-    private val api by lazy { MyAnimeListApi(id, client, interceptor) }
+    internal var apiOverride: MyAnimeListApi? = null
+    internal val api: MyAnimeListApi
+        get() = apiOverride ?: defaultApi
+    private val defaultApi by lazy { MyAnimeListApi(id, client, interceptor) }
 
     override val supportsReadingDates: Boolean = true
 
@@ -283,5 +287,11 @@ class MyAnimeList(id: Long) :
         } catch (e: Exception) {
             null
         }
+    }
+
+    suspend fun fetchTasteEntries(): Pair<List<TrackerTasteEntry>, List<TrackerTasteEntry>> {
+        val anime = api.getUserAnimeTasteList()
+        val manga = api.getUserMangaTasteList()
+        return anime to manga
     }
 }

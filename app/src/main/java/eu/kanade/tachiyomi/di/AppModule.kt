@@ -496,6 +496,23 @@ class AppModule(
                 repository = get(),
             )
         }
+        addSingletonFactory {
+            eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteSnapshotStore(
+                context = app,
+                json = get(),
+            )
+        }
+        addSingletonFactory {
+            eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteSyncService(
+                trackerManager = get(),
+                ytiePreferences = get(),
+                snapshotStore = get(),
+                getLibraryAnime = get(),
+                getLibraryManga = get(),
+                getAnimeTracks = get(),
+                getMangaTracks = get(),
+            )
+        }
 
         // Keep source discovery and download restoration ordered. Repository handlers own DB resolution.
         ContextCompat.getMainExecutor(app).execute {

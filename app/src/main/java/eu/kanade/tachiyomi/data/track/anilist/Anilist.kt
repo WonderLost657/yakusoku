@@ -19,6 +19,8 @@ import eu.kanade.tachiyomi.data.track.MangaTracker
 import eu.kanade.tachiyomi.data.track.anilist.dto.ALOAuth
 import eu.kanade.tachiyomi.data.track.model.AnimeTrackSearch
 import eu.kanade.tachiyomi.data.track.model.MangaTrackSearch
+import eu.kanade.tachiyomi.data.ytie.tracker.TrackerMediaType
+import eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteEntry
 import eu.kanade.tachiyomi.network.HttpException
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -1257,6 +1259,13 @@ class Anilist(id: Long) :
             }
             AnilistQueueProcessResult.Success
         }
+    }
+
+    suspend fun fetchTasteEntries(): Pair<List<TrackerTasteEntry>, List<TrackerTasteEntry>> {
+        val userId = getUsername().toIntOrNull() ?: api.getCurrentUser().first
+        val anime = api.getUserTasteList(userId, TrackerMediaType.ANIME)
+        val manga = api.getUserTasteList(userId, TrackerMediaType.MANGA)
+        return anime to manga
     }
 
     private val animeLocks = ConcurrentHashMap<Long, Mutex>()

@@ -28,6 +28,13 @@ class YtiePreferences(
 
     fun lastRetentionPruneUtcMs(): Preference<Long> = preferenceStore.getLong("ytie_last_retention_prune_utc", 0L)
 
+    fun useTrackerTaste(): Preference<Boolean> = preferenceStore.getBoolean("ytie_use_tracker_taste", true)
+
+    fun lastTrackerTasteSyncUtcMs(): Preference<Long> = preferenceStore.getLong(
+        "ytie_last_tracker_taste_sync_utc_ms",
+        0L,
+    )
+
     fun deviceId(): String {
         val pref = preferenceStore.getString("ytie_device_id", "")
         return pref.get().ifBlank {
