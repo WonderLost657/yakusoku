@@ -14,7 +14,7 @@ Yakusoku is currently in early public beta. Security fixes are applied to the la
 **Please do not report security vulnerabilities through public GitHub Issues.**
 
 Instead, report them privately using GitHub's built-in **Private Vulnerability Reporting**:
-- Go to the **Security** tab of this repository → **Advisories** → **Report a vulnerability** (`https://github.com/WonderLost657/yakusoku/security/advisories/new`).
+- Go to the **Security** tab of this repository → **Advisories** → **Report a vulnerability** (`https://github.com/yakusokuapp/yakusoku/security/advisories/new`).
 
 To help reproduce and fix the issue quickly, please include:
 - Yakusoku version (e.g. `v0.1.0-beta.1`) and APK ABI (`arm64-v8a`, `universal`, etc.)
@@ -40,4 +40,4 @@ Yakusoku is a free, open-source solo hobby project with no bug bounty program. I
 
 ## Verifying Official APKs
 
-Only download Yakusoku from the official [GitHub Releases](https://github.com/WonderLost657/yakusoku/releases) page (or via [getyakusoku.vercel.app](https://getyakusoku.vercel.app/), which pulls directly from GitHub Releases). Each release includes SHA-256 digests so you can verify your APK before installing.
+Only download Yakusoku from the official [GitHub Releases](https://github.com/yakusokuapp/yakusoku/releases) page (or via [yakusokuapp.github.io](https://yakusokuapp.github.io/), which pulls directly from GitHub Releases). Each release includes SHA-256 digests so you can verify your APK before installing.

@@ -9,14 +9,14 @@
 </p>
 
 <p align="center">
-  <a href="https://getyakusoku.vercel.app/"><img src="https://img.shields.io/badge/Official%20Website-getyakusoku.vercel.app-D4AF6A?style=for-the-badge&logo=vercel&logoColor=white" alt="Official Website" /></a>
-  <a href="https://github.com/WonderLost657/yakusoku/releases/latest"><img src="https://img.shields.io/github/v/release/WonderLost657/yakusoku?label=beta&color=D4AF6A&style=for-the-badge" alt="Latest Beta Release" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/WonderLost657/yakusoku?color=2A2E37&style=for-the-badge" alt="Apache 2.0 License" /></a>
+  <a href="https://yakusokuapp.github.io/"><img src="https://img.shields.io/badge/Official%20Website-yakusokuapp.github.io-D4AF6A?style=for-the-badge&logo=vercel&logoColor=white" alt="Official Website" /></a>
+  <a href="https://github.com/yakusokuapp/yakusoku/releases/latest"><img src="https://img.shields.io/github/v/release/yakusokuapp/yakusoku?label=beta&color=D4AF6A&style=for-the-badge" alt="Latest Beta Release" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/yakusokuapp/yakusoku?color=2A2E37&style=for-the-badge" alt="Apache 2.0 License" /></a>
   <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android 8.0+" />
 </p>
 
 <p align="center">
-  <strong><a href="https://getyakusoku.vercel.app/">Official Website</a> · <a href="https://github.com/WonderLost657/yakusoku/releases/latest">Download Latest Beta APK</a></strong>
+  <strong><a href="https://yakusokuapp.github.io/">Official Website</a> · <a href="https://github.com/yakusokuapp/yakusoku/releases/latest">Download Latest Beta APK</a></strong>
 </p>
 
 ---
@@ -62,7 +62,7 @@ Yakusoku is built with gratitude on the open-source foundation of [Aniyomi](http
 
 ## Installation
 
-1. Download the latest APK from **[GitHub Releases](https://github.com/WonderLost657/yakusoku/releases/latest)**:
+1. Download the latest APK from **[GitHub Releases](https://github.com/yakusokuapp/yakusoku/releases/latest)**:
    - Choose **`arm64-v8a`** for most modern Android phones, or **`universal`** if you're unsure.
 2. Install the APK on Android 8.0 (API 26) or newer.
    - Because Yakusoku is distributed outside the Google Play Store, Play Protect may show an *"unknown app"* prompt on first install—tap **Scan app** to verify the signed release APK.
