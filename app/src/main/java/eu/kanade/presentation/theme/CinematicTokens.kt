@@ -17,6 +17,11 @@
 package eu.kanade.presentation.theme
 
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -26,8 +31,10 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -453,10 +460,58 @@ object CinematicTokens {
 
     fun accentGlow(): Brush = Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))
 
+    internal fun shimmerGradientRange(targetValue: Float): ClosedFloatingPointRange<Float> =
+        (-targetValue * 0.4f)..(targetValue * 1.4f)
+
+    internal fun shimmerColors(
+        elevatedSurface: Color,
+        surfaceContainerHighest: Color,
+        accent: Color,
+    ): List<Color> {
+        val highlight = lerp(surfaceContainerHighest, accent, 0.05f)
+        return listOf(elevatedSurface, highlight, elevatedSurface)
+    }
+
+    internal fun buildShimmerBrush(
+        colors: List<Color>,
+        offset: Float?,
+        targetValue: Float,
+    ): Brush {
+        return if (offset == null) {
+            Brush.linearGradient(colors = colors)
+        } else {
+            val band = targetValue * 0.45f
+            Brush.linearGradient(
+                colors = colors,
+                start = Offset(x = offset - band, y = offset - band),
+                end = Offset(x = offset + band, y = offset + band),
+            )
+        }
+    }
+
     @Composable
     fun shimmerBrush(targetValue: Float = 1000f): Brush {
-        val base = CinematicTheme.colors.elevatedSurface
-        return Brush.linearGradient(listOf(base, CinematicTheme.colors.surfaceContainerHighest, base))
+        val colors = CinematicTheme.colors
+        val stops = shimmerColors(
+            elevatedSurface = colors.elevatedSurface,
+            surfaceContainerHighest = colors.surfaceContainerHighest,
+            accent = colors.accent,
+        )
+        if (!cinematicMotionEnabled() || LocalCinematicAppearance.current.isReducedMotion) {
+            return buildShimmerBrush(colors = stops, offset = null, targetValue = targetValue)
+        }
+        val range = shimmerGradientRange(targetValue)
+        val transition = rememberInfiniteTransition(label = "yakusoku_shimmer")
+        val offset by transition.animateFloat(
+            initialValue = range.start,
+            targetValue = range.endInclusive,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1250, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "yakusoku_shimmer_offset",
+        )
+        return buildShimmerBrush(colors = stops, offset = offset, targetValue = targetValue)
     }
 
     // =========================================================================

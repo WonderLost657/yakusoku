@@ -35,10 +35,10 @@ import eu.kanade.presentation.entries.anime.EpisodeSettingsDialog
 import eu.kanade.presentation.entries.anime.SeasonSettingsDialog
 import eu.kanade.presentation.entries.anime.components.AnilistCandidatePickerDialog
 import eu.kanade.presentation.entries.anime.components.AnilistTrackingEditorDialog
-import eu.kanade.presentation.entries.anime.components.AnimeDetailsLoadingSkeleton
 import eu.kanade.presentation.entries.anime.components.AnimeImagesDialog
 import eu.kanade.presentation.entries.components.SetIntervalDialog
 import eu.kanade.presentation.more.settings.screen.player.PlayerSettingsGesturesScreen.SkipIntroLengthDialog
+import eu.kanade.presentation.theme.MediaDetailLoadingSkeleton
 import eu.kanade.presentation.util.AssistContentScreen
 import eu.kanade.presentation.util.Screen
 import eu.kanade.presentation.util.isTabletUi
@@ -88,7 +88,7 @@ class AnimeScreen(
     @Composable
     override fun Content() {
         if (!ifAnimeSourcesLoaded()) {
-            LoadingScreen()
+            MediaDetailLoadingSkeleton(Modifier.systemBarsPadding())
             return
         }
 
@@ -103,7 +103,7 @@ class AnimeScreen(
         val state by screenModel.state.collectAsStateWithLifecycle()
 
         if (state is AnimeScreenModel.State.Loading) {
-            AnimeDetailsLoadingSkeleton()
+            MediaDetailLoadingSkeleton(Modifier.systemBarsPadding())
             return
         }
 

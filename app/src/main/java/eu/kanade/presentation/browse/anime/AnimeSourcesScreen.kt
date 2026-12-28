@@ -25,6 +25,7 @@ import eu.kanade.presentation.theme.CinematicSectionHeader
 import eu.kanade.presentation.theme.CinematicTextButton
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.theme.KineticDialog
+import eu.kanade.presentation.theme.ListRowsLoadingSkeleton
 import eu.kanade.tachiyomi.ui.browse.anime.source.AnimeSourcesScreenModel
 import eu.kanade.tachiyomi.ui.browse.anime.source.browse.BrowseAnimeSourceScreenModel.Listing
 import eu.kanade.tachiyomi.util.system.LocaleHelper
@@ -35,7 +36,6 @@ import tachiyomi.presentation.core.components.ScrollbarLazyColumn
 import tachiyomi.presentation.core.components.material.topSmallPaddingValues
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.EmptyScreen
-import tachiyomi.presentation.core.screens.LoadingScreen
 import tachiyomi.presentation.core.util.plus
 import tachiyomi.source.local.entries.anime.LocalAnimeSource
 
@@ -48,7 +48,7 @@ fun AnimeSourcesScreen(
     onLongClickItem: (AnimeSource) -> Unit,
 ) {
     when {
-        state.isLoading -> LoadingScreen(Modifier.padding(contentPadding))
+        state.isLoading -> ListRowsLoadingSkeleton(contentPadding = contentPadding + topSmallPaddingValues)
         state.isEmpty -> EmptyScreen(
             stringRes = MR.strings.source_empty_screen,
             modifier = Modifier.padding(contentPadding),

@@ -47,7 +47,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -828,11 +831,12 @@ fun CinematicCircularProgressIndicator(
 fun CinematicShimmerBox(
     modifier: Modifier = Modifier,
     shape: Shape = CinematicTheme.shapes.small,
+    brush: Brush = CinematicTokens.shimmerBrush(),
 ) {
     Box(
         modifier = modifier
             .clip(shape)
-            .background(CinematicTokens.shimmerBrush()),
+            .background(brush),
     )
 }
 
@@ -1485,6 +1489,291 @@ fun CinematicRailPlaceholder(
                         modifier = Modifier.width(130.dp),
                     )
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Reusable content-shaped loading skeleton for anime & manga detail screens.
+ */
+@Composable
+fun MediaDetailLoadingSkeleton(
+    modifier: Modifier = Modifier,
+) {
+    val brush = CinematicTokens.shimmerBrush()
+    LazyColumn(
+        modifier = modifier
+            .fillMaxSize()
+            .background(CinematicTheme.colors.canvas),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+        userScrollEnabled = false,
+    ) {
+        item(key = "detail_hero") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                CinematicShimmerBox(
+                    modifier = Modifier
+                        .width(110.dp)
+                        .aspectRatio(CinematicTokens.PosterAspectRatio),
+                    shape = CinematicTheme.shapes.poster,
+                    brush = brush,
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    CinematicShimmerBox(
+                        modifier = Modifier
+                            .fillMaxWidth(0.92f)
+                            .height(22.dp),
+                        brush = brush,
+                    )
+                    CinematicShimmerBox(
+                        modifier = Modifier
+                            .fillMaxWidth(0.62f)
+                            .height(16.dp),
+                        brush = brush,
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CinematicShimmerBox(
+                            modifier = Modifier
+                                .width(54.dp)
+                                .height(24.dp),
+                            shape = CinematicTheme.shapes.pill,
+                            brush = brush,
+                        )
+                        CinematicShimmerBox(
+                            modifier = Modifier
+                                .width(66.dp)
+                                .height(24.dp),
+                            shape = CinematicTheme.shapes.pill,
+                            brush = brush,
+                        )
+                        CinematicShimmerBox(
+                            modifier = Modifier
+                                .width(50.dp)
+                                .height(24.dp),
+                            shape = CinematicTheme.shapes.pill,
+                            brush = brush,
+                        )
+                    }
+                }
+            }
+        }
+
+        item(key = "detail_actions") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                repeat(3) {
+                    CinematicShimmerBox(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(44.dp),
+                        shape = CinematicTheme.shapes.medium,
+                        brush = brush,
+                    )
+                }
+            }
+        }
+
+        item(key = "detail_synopsis") {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                CinematicShimmerBox(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(14.dp),
+                    brush = brush,
+                )
+                CinematicShimmerBox(
+                    modifier = Modifier
+                        .fillMaxWidth(0.94f)
+                        .height(14.dp),
+                    brush = brush,
+                )
+                CinematicShimmerBox(
+                    modifier = Modifier
+                        .fillMaxWidth(0.68f)
+                        .height(14.dp),
+                    brush = brush,
+                )
+            }
+        }
+
+        items(count = 5, key = { "detail_row_$it" }) { index ->
+            val titleFraction = when (index % 3) {
+                0 -> 0.84f
+                1 -> 0.70f
+                else -> 0.78f
+            }
+            val subtitleFraction = when (index % 3) {
+                0 -> 0.48f
+                1 -> 0.56f
+                else -> 0.40f
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CinematicShimmerBox(
+                    modifier = Modifier
+                        .size(width = 72.dp, height = 46.dp),
+                    shape = CinematicTheme.shapes.small,
+                    brush = brush,
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    CinematicShimmerBox(
+                        modifier = Modifier
+                            .fillMaxWidth(titleFraction)
+                            .height(15.dp),
+                        brush = brush,
+                    )
+                    CinematicShimmerBox(
+                        modifier = Modifier
+                            .fillMaxWidth(subtitleFraction)
+                            .height(12.dp),
+                        brush = brush,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Reusable poster-grid loading skeleton for Browse / Search screens.
+ */
+@Composable
+fun PosterGridLoadingSkeleton(
+    columns: Int = 3,
+    rows: Int = 4,
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(12.dp),
+) {
+    val safeColumns = columns.coerceAtLeast(1)
+    val totalItems = safeColumns * rows.coerceAtLeast(1)
+    val brush = CinematicTokens.shimmerBrush()
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(safeColumns),
+        contentPadding = contentPadding,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = modifier
+            .fillMaxSize()
+            .background(CinematicTheme.colors.canvas),
+        userScrollEnabled = false,
+    ) {
+        items(
+            count = totalItems,
+            key = { "poster_grid_skeleton_$it" },
+            contentType = { "poster_grid_skeleton_item" },
+        ) { index ->
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                CinematicShimmerBox(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(CinematicTokens.PosterAspectRatio),
+                    shape = CinematicTheme.shapes.poster,
+                    brush = brush,
+                )
+                CinematicShimmerBox(
+                    modifier = Modifier
+                        .fillMaxWidth(if (index % 2 == 0) 0.88f else 0.72f)
+                        .height(13.dp),
+                    brush = brush,
+                )
+                CinematicShimmerBox(
+                    modifier = Modifier
+                        .fillMaxWidth(0.48f)
+                        .height(11.dp),
+                    brush = brush,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Reusable row-list loading skeleton for Extension Hub, Sources, and Tracker Search screens.
+ */
+@Composable
+fun ListRowsLoadingSkeleton(
+    rowCount: Int = 6,
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+) {
+    val brush = CinematicTokens.shimmerBrush()
+    LazyColumn(
+        modifier = modifier
+            .fillMaxSize()
+            .background(CinematicTheme.colors.canvas),
+        contentPadding = contentPadding,
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        userScrollEnabled = false,
+    ) {
+        items(
+            count = rowCount.coerceAtLeast(0),
+            key = { "list_row_skeleton_$it" },
+            contentType = { "list_row_skeleton_item" },
+        ) { index ->
+            val titleFraction = when (index % 3) {
+                0 -> 0.78f
+                1 -> 0.60f
+                else -> 0.70f
+            }
+            val subtitleFraction = when (index % 3) {
+                0 -> 0.48f
+                1 -> 0.38f
+                else -> 0.54f
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CinematicShimmerBox(
+                    modifier = Modifier.size(44.dp),
+                    shape = CinematicTheme.shapes.small,
+                    brush = brush,
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    CinematicShimmerBox(
+                        modifier = Modifier
+                            .fillMaxWidth(titleFraction)
+                            .height(15.dp),
+                        brush = brush,
+                    )
+                    CinematicShimmerBox(
+                        modifier = Modifier
+                            .fillMaxWidth(subtitleFraction)
+                            .height(12.dp),
+                        brush = brush,
+                    )
+                }
+                CinematicShimmerBox(
+                    modifier = Modifier
+                        .width(64.dp)
+                        .height(28.dp),
+                    shape = CinematicTheme.shapes.pill,
+                    brush = brush,
+                )
             }
         }
     }

@@ -45,6 +45,7 @@ import eu.kanade.presentation.theme.CinematicOutlinedButton
 import eu.kanade.presentation.theme.CinematicTextButton
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.theme.KineticDialog
+import eu.kanade.presentation.theme.ListRowsLoadingSkeleton
 import eu.kanade.tachiyomi.ui.browse.manga.source.MangaSourcesScreenModel
 import eu.kanade.tachiyomi.ui.browse.manga.source.browse.BrowseMangaSourceScreenModel.Listing
 import eu.kanade.tachiyomi.util.system.LocaleHelper
@@ -56,7 +57,6 @@ import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.ScrollbarLazyColumn
 import tachiyomi.presentation.core.components.material.topSmallPaddingValues
 import tachiyomi.presentation.core.i18n.stringResource
-import tachiyomi.presentation.core.screens.LoadingScreen
 import tachiyomi.presentation.core.util.plus
 import tachiyomi.source.local.entries.manga.LocalMangaSource
 
@@ -85,7 +85,7 @@ fun MangaSourcesScreen(
                 .then(if (maxWidth != Dp.Unspecified) Modifier.widthIn(max = maxWidth) else Modifier),
         ) {
             when {
-                state.isLoading -> LoadingScreen(Modifier.padding(contentPadding))
+                state.isLoading -> ListRowsLoadingSkeleton(contentPadding = contentPadding + topSmallPaddingValues)
                 state.isEmpty -> {
                     Box(
                         modifier = Modifier

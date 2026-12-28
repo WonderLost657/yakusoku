@@ -57,6 +57,7 @@ import androidx.compose.material.icons.outlined.GppMaybe
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
@@ -91,6 +92,7 @@ import eu.kanade.presentation.theme.CinematicSurface
 import eu.kanade.presentation.theme.CinematicTheme
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.theme.KineticDialog
+import eu.kanade.presentation.theme.ListRowsLoadingSkeleton
 import eu.kanade.presentation.theme.cinematicOutlinedTextFieldColors
 import eu.kanade.presentation.theme.cinematicSwitchColors
 import eu.kanade.presentation.util.Screen
@@ -248,73 +250,78 @@ class ExtensionHubScreen(private val startManga: Boolean = false) : Screen() {
                     }
                 }
 
-                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                    when (state.selectedTab) {
-                        0 -> InstalledTabContent(
-                            installed = installed.filter { language.isEmpty() || it.lang == language },
-                            untrusted = state.untrustedExtensions.filter { language.isEmpty() || it.lang == language },
-                            disabledSources = state.disabledSources,
-                            searchQuery = searchQuery,
-                            onToggleExtension = screenModel::toggleExtension,
-                            onToggleSource = screenModel::toggleSource,
-                            onTrust = { extensionToTrust = it },
-                            onUpdate = screenModel::updateExtension,
-                            onUninstall = screenModel::uninstallExtension,
-                            onOpenAppSettings = { pkgName -> openAppSettings(context, pkgName) },
-                            onNavigateToDiscover = { screenModel.selectTab(1) },
-                        )
-                        1 -> DiscoverTabContent(
-                            available = available.filter { language.isEmpty() || it.lang == language },
-                            allAvailable = available,
-                            installed = state.installedExtensions.map { it.pkgName }.toSet(),
-                            installSteps = state.installSteps,
-                            searchQuery = searchQuery,
-                            isScanningRecommendations = state.isScanningRecommendations,
-                            scannedStoreName = state.scannedStoreName,
-                            recommendedExtensions = state.recommendedExtensions,
-                            recommendationSummary = state.recommendationSummary,
-                            onInstall = screenModel::installExtension,
-                            onScanBest = screenModel::scanAllStoresForRecommendations,
-                            onCancelScan = screenModel::cancelRecommendationScan,
-                            onDismissRecommendations = screenModel::dismissRecommendations,
-                            onNavigateToRepositories = { screenModel.selectTab(3) },
-                        )
-                        2 -> UpdatesTabContent(
-                            installed = installed.filter {
-                                it.hasUpdate &&
-                                    (language.isEmpty() || it.lang == language)
-                            },
-                            searchQuery = searchQuery,
-                            onUpdate = screenModel::updateExtension,
-                        )
-                        3 -> RepositoriesTabContent(
-                            repositories = state.repositories,
-                            onAddClick = { showAddRepoDialog = true },
-                            onDeleteClick = { repoToDelete = it },
-                            onAddSuggested = screenModel::addRepository,
-                        )
-                    }
+                val isCurrentTabEmpty = when (state.selectedTab) {
+                    0 -> installed.isEmpty() && state.untrustedExtensions.isEmpty()
+                    1 -> available.isEmpty()
+                    2 -> installed.none { it.hasUpdate }
+                    3 -> state.repositories.isEmpty()
+                    else -> false
                 }
 
-                if (state.isLoading) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(colors.canvas)
-                            .padding(horizontal = CinematicTokens.OuterMarginPhone, vertical = 14.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        CinematicCircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                            color = colors.accent,
+                if (state.isLoading && !isCurrentTabEmpty) {
+                    LinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth().height(2.dp),
+                        color = colors.accent,
+                        trackColor = colors.divider,
+                    )
+                }
+
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    if (state.isLoading && isCurrentTabEmpty) {
+                        ListRowsLoadingSkeleton(
+                            contentPadding = PaddingValues(
+                                horizontal = CinematicTokens.OuterMarginPhone,
+                                vertical = 14.dp,
+                            ),
                         )
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            text = "Checking repository updates...",
-                            style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextSecondary),
-                        )
+                    } else {
+                        when (state.selectedTab) {
+                            0 -> InstalledTabContent(
+                                installed = installed.filter { language.isEmpty() || it.lang == language },
+                                untrusted = state.untrustedExtensions.filter {
+                                    language.isEmpty() || it.lang == language
+                                },
+                                disabledSources = state.disabledSources,
+                                searchQuery = searchQuery,
+                                onToggleExtension = screenModel::toggleExtension,
+                                onToggleSource = screenModel::toggleSource,
+                                onTrust = { extensionToTrust = it },
+                                onUpdate = screenModel::updateExtension,
+                                onUninstall = screenModel::uninstallExtension,
+                                onOpenAppSettings = { pkgName -> openAppSettings(context, pkgName) },
+                                onNavigateToDiscover = { screenModel.selectTab(1) },
+                            )
+                            1 -> DiscoverTabContent(
+                                available = available.filter { language.isEmpty() || it.lang == language },
+                                allAvailable = available,
+                                installed = state.installedExtensions.map { it.pkgName }.toSet(),
+                                installSteps = state.installSteps,
+                                searchQuery = searchQuery,
+                                isScanningRecommendations = state.isScanningRecommendations,
+                                scannedStoreName = state.scannedStoreName,
+                                recommendedExtensions = state.recommendedExtensions,
+                                recommendationSummary = state.recommendationSummary,
+                                onInstall = screenModel::installExtension,
+                                onScanBest = screenModel::scanAllStoresForRecommendations,
+                                onCancelScan = screenModel::cancelRecommendationScan,
+                                onDismissRecommendations = screenModel::dismissRecommendations,
+                                onNavigateToRepositories = { screenModel.selectTab(3) },
+                            )
+                            2 -> UpdatesTabContent(
+                                installed = installed.filter {
+                                    it.hasUpdate &&
+                                        (language.isEmpty() || it.lang == language)
+                                },
+                                searchQuery = searchQuery,
+                                onUpdate = screenModel::updateExtension,
+                            )
+                            3 -> RepositoriesTabContent(
+                                repositories = state.repositories,
+                                onAddClick = { showAddRepoDialog = true },
+                                onDeleteClick = { repoToDelete = it },
+                                onAddSuggested = screenModel::addRepository,
+                            )
+                        }
                     }
                 }
             }

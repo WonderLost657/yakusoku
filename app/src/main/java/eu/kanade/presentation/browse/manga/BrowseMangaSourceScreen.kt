@@ -36,6 +36,7 @@ import eu.kanade.presentation.theme.CinematicErrorState
 import eu.kanade.presentation.theme.CinematicOutlinedButton
 import eu.kanade.presentation.theme.CinematicSecondaryButton
 import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.presentation.theme.PosterGridLoadingSkeleton
 import eu.kanade.presentation.util.formattedMessage
 import eu.kanade.tachiyomi.source.MangaSource
 import kotlinx.coroutines.flow.StateFlow
@@ -47,7 +48,6 @@ import tachiyomi.domain.source.manga.model.StubMangaSource
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
-import tachiyomi.presentation.core.screens.LoadingScreen
 import tachiyomi.source.local.entries.manga.LocalMangaSource
 
 @Composable
@@ -152,8 +152,8 @@ fun BrowseSourceContent(
             }
 
             if (mangaList.itemCount == 0 && mangaList.loadState.refresh is LoadState.Loading) {
-                LoadingScreen(
-                    modifier = Modifier.padding(contentPadding),
+                PosterGridLoadingSkeleton(
+                    contentPadding = contentPadding,
                 )
                 return
             }

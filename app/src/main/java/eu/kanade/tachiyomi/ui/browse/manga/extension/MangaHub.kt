@@ -59,6 +59,7 @@ import eu.kanade.presentation.theme.CinematicSurface
 import eu.kanade.presentation.theme.CinematicTheme
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.theme.KineticDialog
+import eu.kanade.presentation.theme.ListRowsLoadingSkeleton
 import eu.kanade.presentation.theme.cinematicOutlinedTextFieldColors
 import eu.kanade.presentation.theme.cinematicSwitchColors
 import eu.kanade.tachiyomi.extension.manga.MangaExtensionManager
@@ -313,9 +314,16 @@ internal fun MangaHub(navigateUp: () -> Unit, mediaTabs: @Composable () -> Unit)
             }
             HubSearch(searching || section == 1, query) { query = it }
             if (section != 3) HubLanguages(languages, language) { language = it }
-            if (busy || !ready) {
+            val isCurrentTabEmpty = when (section) {
+                0 -> installed.isEmpty() && unknown.isEmpty() && problems.isEmpty()
+                1 -> available.isEmpty()
+                2 -> updates.isEmpty()
+                3 -> repositories.isEmpty()
+                else -> false
+            }
+            if ((busy || !ready) && !isCurrentTabEmpty) {
                 LinearProgressIndicator(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().height(2.dp),
                     color = colors.accent,
                     trackColor = colors.divider,
                 )
@@ -378,402 +386,78 @@ internal fun MangaHub(navigateUp: () -> Unit, mediaTabs: @Composable () -> Unit)
                 }
             }
 
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = CinematicTokens.OuterMarginPhone, vertical = 14.dp),
-                verticalArrangement = if (section == 3) Arrangement.spacedBy(12.dp) else Arrangement.Top,
-            ) {
-                when (section) {
-                    3 -> {
-                        item(key = "add_repo_card") {
-                            CinematicSurface(
-                                modifier = Modifier.fillMaxWidth(),
-                                backgroundColor = colors.surface,
-                                shape = shapes.card,
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(16.dp),
-                                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                                ) {
-                                    Text(
-                                        text = "Add Repository",
-                                        style = CinematicTokens.TitleMediumStyle.copy(
-                                            color = CinematicTokens.TextPrimary,
-                                            fontWeight = FontWeight.Bold,
-                                        ),
-                                    )
-                                    OutlinedTextField(
-                                        value = index,
-                                        onValueChange = { index = it },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        singleLine = true,
-                                        shape = shapes.medium,
-                                        label = { Text("HTTPS index.min.json or repo.json") },
-                                        colors = cinematicOutlinedTextFieldColors(),
-                                    )
-                                    CinematicPrimaryButton(
-                                        text = "Review repository",
-                                        enabled = !busy && repoBase(index) != null,
-                                        shape = shapes.button,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .heightIn(min = CinematicTokens.ControlTouchTarget),
-                                        onClick = {
-                                            perform {
-                                                val base = requireNotNull(repoBase(index))
-                                                val repo =
-                                                    requireNotNull(
-                                                        Injekt.get<ExtensionRepoService>()
-                                                            .fetchRepoDetails(base),
-                                                    )
-                                                require(repo.signingKeyFingerprint.matches(Regex("[a-fA-F0-9]{64}")))
-                                                review = repo
-                                            }
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                        item(key = "configured_header") {
-                            Text(
-                                text = "Configured Repositories (${repositories.size})",
-                                style = CinematicTokens.TitleMediumStyle.copy(
-                                    color = CinematicTokens.TextPrimary,
-                                    fontFeatureSettings = "tnum",
-                                    fontWeight = FontWeight.Bold,
-                                ),
-                            )
-                        }
-                        items(repositories.filter { it.name.contains(query, true) }, key = { it.baseUrl }) { repo ->
-                            CinematicSurface(
-                                modifier = Modifier.fillMaxWidth(),
-                                backgroundColor = colors.surface,
-                                shape = shapes.card,
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(16.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
+            if ((busy || !ready) && isCurrentTabEmpty && section != 3) {
+                ListRowsLoadingSkeleton(
+                    contentPadding = PaddingValues(
+                        horizontal = CinematicTokens.OuterMarginPhone,
+                        vertical = 14.dp,
+                    ),
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        horizontal = CinematicTokens.OuterMarginPhone,
+                        vertical = 14.dp,
+                    ),
+                    verticalArrangement = if (section == 3) Arrangement.spacedBy(12.dp) else Arrangement.Top,
+                ) {
+                    when (section) {
+                        3 -> {
+                            item(key = "add_repo_card") {
+                                CinematicSurface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    backgroundColor = colors.surface,
+                                    shape = shapes.card,
                                 ) {
                                     Column(
-                                        modifier = Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                        modifier = Modifier.padding(16.dp),
+                                        verticalArrangement = Arrangement.spacedBy(12.dp),
                                     ) {
                                         Text(
-                                            text = repo.name,
-                                            style = CinematicTokens.BodyMediumStyle.copy(
+                                            text = "Add Repository",
+                                            style = CinematicTokens.TitleMediumStyle.copy(
                                                 color = CinematicTokens.TextPrimary,
-                                                fontWeight = FontWeight.SemiBold,
+                                                fontWeight = FontWeight.Bold,
                                             ),
                                         )
-                                        if (!manager.approved(repo)) {
-                                            Text(
-                                                text = "Repository not approved",
-                                                style = CinematicTokens.BodySmallStyle.copy(color = colors.accent),
-                                            )
-                                        }
-                                        diagnostics[repo.baseUrl]?.let {
-                                            Text(
-                                                text =
-                                                "${it.format} · ${it.acceptedCount} accepted · " +
-                                                    "${it.unsupportedApiCount} unsupported API · " +
-                                                    "${it.contentRestrictedCount} restricted",
-                                                style =
-                                                CinematicTokens.BodySmallStyle.copy(
-                                                    color =
-                                                    CinematicTokens.TextSecondary,
-                                                ),
-                                            )
-                                        }
-                                        Text(
-                                            text = "SHA-256 · ${repo.signingKeyFingerprint.take(16)}…",
-                                            style =
-                                            CinematicTokens.LabelTagStyle.copy(
-                                                color =
-                                                CinematicTokens.TextSecondary,
-                                            ),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
+                                        OutlinedTextField(
+                                            value = index,
+                                            onValueChange = { index = it },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            singleLine = true,
+                                            shape = shapes.medium,
+                                            label = { Text("HTTPS index.min.json or repo.json") },
+                                            colors = cinematicOutlinedTextFieldColors(),
                                         )
-                                        if (!manager.approved(repo)) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .heightIn(min = CinematicTokens.ControlTouchTarget)
-                                                    .clickable { review = repo }
-                                                    .padding(end = 12.dp),
-                                                contentAlignment = Alignment.CenterStart,
-                                            ) {
-                                                Text(
-                                                    text = "Review repository",
-                                                    style = CinematicTokens.BodyMediumStyle.copy(
-                                                        color = colors.accent,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                    ),
-                                                )
-                                            }
-                                        }
-                                    }
-                                    IconButton(
-                                        onClick = { removing = repo },
-                                        modifier = Modifier.sizeIn(
-                                            minWidth = CinematicTokens.ControlTouchTarget,
-                                            minHeight = CinematicTokens.ControlTouchTarget,
-                                        ),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.DeleteOutline,
-                                            contentDescription = "Remove repository",
-                                            tint = CinematicTokens.Error,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    0 -> {
-                        if (filteredUntrusted.isNotEmpty()) {
-                            item(key = "manga_untrusted_review_banner") {
-                                HubUntrustedBanner(
-                                    count = filteredUntrusted.size,
-                                    onReview = { filteredUntrusted.firstOrNull()?.let { trust = it } },
-                                )
-                            }
-                        }
-
-                        if (ready &&
-                            !busy &&
-                            filteredInstalled.isEmpty() &&
-                            filteredUntrusted.isEmpty() &&
-                            problems.isEmpty()
-                        ) {
-                            item {
-                                HubEmpty(0, query.isNotBlank() || language.isNotEmpty()) {
-                                    section = 1
-                                    language = ""
-                                }
-                            }
-                        } else {
-                            items(filteredInstalled, key = { "installed_${it.pkgName}" }) { ext ->
-                                val update = updates.find { it.pkgName == ext.pkgName }
-                                Column(modifier = Modifier.fillMaxWidth()) {
-                                    HubRow(
-                                        name = formatExtensionDisplayName(ext.name, ext.pkgName),
-                                        subtitle = "v${ext.versionName}, ${ext.lang.uppercase()}, Trusted",
-                                        onClick = { managingInstalled = ext },
-                                    ) {
-                                        if (update != null) {
-                                            Surface(
-                                                onClick = { install(update) },
-                                                enabled = !busy,
-                                                color = colors.accent,
-                                                shape = shapes.small,
-                                                shadowElevation = 0.dp,
-                                                modifier = Modifier.heightIn(min = 36.dp),
-                                            ) {
-                                                Text(
-                                                    text = "Update ${update.versionName}",
-                                                    style = CinematicTokens.LabelTagStyle.copy(
-                                                        color = colors.onAccent,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        fontFeatureSettings = "tnum",
-                                                    ),
-                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                                )
-                                            }
-                                            Spacer(Modifier.width(6.dp))
-                                        }
-                                        Switch(
-                                            checked = true,
-                                            onCheckedChange = { manager.enable(ext.pkgName, false) },
-                                            colors = cinematicSwitchColors(),
-                                        )
-                                        HubPackageActions(
-                                            settings = { openAppSettings(context, ext.pkgName) },
-                                            uninstall = { uninstall(ext.pkgName) },
-                                        )
-                                    }
-                                    if (ext.sources.size > 1) {
-                                        ext.sources.forEach { source ->
-                                            val enabled = source.id.toString() !in disabled
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .heightIn(min = CinematicTokens.ControlTouchTarget)
-                                                    .padding(start = 12.dp, bottom = 6.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                            ) {
-                                                Column(modifier = Modifier.weight(1f)) {
-                                                    Text(
-                                                        text = source.name,
-                                                        style =
-                                                        CinematicTokens.BodyMediumStyle.copy(
-                                                            color =
-                                                            CinematicTokens.TextPrimary,
-                                                        ),
+                                        CinematicPrimaryButton(
+                                            text = "Review repository",
+                                            enabled = !busy && repoBase(index) != null,
+                                            shape = shapes.button,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = CinematicTokens.ControlTouchTarget),
+                                            onClick = {
+                                                perform {
+                                                    val base = requireNotNull(repoBase(index))
+                                                    val repo =
+                                                        requireNotNull(
+                                                            Injekt.get<ExtensionRepoService>()
+                                                                .fetchRepoDetails(base),
+                                                        )
+                                                    require(
+                                                        repo.signingKeyFingerprint.matches(Regex("[a-fA-F0-9]{64}")),
                                                     )
-                                                    Text(
-                                                        text = "${source.lang.uppercase()} • ${source.id}",
-                                                        style = CinematicTokens.LabelTagStyle.copy(
-                                                            color = CinematicTokens.TextSecondary,
-                                                            fontFeatureSettings = "tnum",
-                                                        ),
-                                                    )
+                                                    review = repo
                                                 }
-                                                Switch(
-                                                    checked = enabled,
-                                                    onCheckedChange = { enable ->
-                                                        scope.launch {
-                                                            Injekt.get<ToggleMangaSource>().await(source.id, enable)
-                                                        }
-                                                    },
-                                                    colors = cinematicSwitchColors(),
-                                                )
-                                            }
-                                        }
-                                    }
-                                    HorizontalDivider(color = colors.divider)
-                                }
-                            }
-
-                            items(filteredUntrusted, key = { "untrusted_${it.pkgName}" }) { ext ->
-                                HubUntrustedRow(
-                                    name = formatExtensionDisplayName(ext.name, ext.pkgName),
-                                    versionName = ext.versionName,
-                                    onTrust = { trust = ext },
-                                    onUninstall = { uninstall(ext.pkgName) },
-                                )
-                            }
-
-                            items(problems.keys.sorted(), key = { "blocked_$it" }) { pkg ->
-                                val failure = problems.getValue(pkg)
-                                val displayName = formatExtensionDisplayName(pkg)
-                                Column(modifier = Modifier.fillMaxWidth()) {
-                                    HubRow(
-                                        name = displayName,
-                                        subtitle = failure.categoryLabel,
-                                        warning = true,
-                                        singleLineSubtitle = true,
-                                        onClick = { problemDetail = pkg to failure },
-                                    ) {
-                                        if (failure is MangaLoadFailure.ExtensionDisabled && !failure.bySystem) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .heightIn(min = CinematicTokens.ControlTouchTarget)
-                                                    .clickable { manager.enable(pkg, true) }
-                                                    .padding(horizontal = 8.dp),
-                                                contentAlignment = Alignment.Center,
-                                            ) {
-                                                Text(
-                                                    text = "Enable",
-                                                    style = CinematicTokens.BodyMediumStyle.copy(
-                                                        color = colors.accent,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                    ),
-                                                )
-                                            }
-                                        }
-                                        HubPackageActions(
-                                            settings = { openAppSettings(context, pkg) },
-                                            uninstall = { uninstall(pkg) },
+                                            },
                                         )
                                     }
-                                    HorizontalDivider(color = colors.divider)
                                 }
                             }
-                        }
-                    }
-                    1 -> {
-                        if (available.isNotEmpty()) {
-                            item(key = "manga_suggest_best_row") {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(bottom = 10.dp),
-                                    horizontalArrangement = Arrangement.Start,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    SuggestBestChip(
-                                        hasRecommendations = recommendedExtensions.isNotEmpty(),
-                                        isScanning = isScanningRecommendations,
-                                        onClick = { scanMangaRecommendations() },
-                                    )
-                                }
-                            }
-                        }
-                        if (isScanningRecommendations ||
-                            recommendedExtensions.isNotEmpty() ||
-                            !recommendationSummary.isNullOrBlank()
-                        ) {
-                            item(key = "manga_store_recommendations_card") {
-                                StoreRecommendationsCard(
-                                    title = scannedStoreName?.let { "Recommended from $it" }
-                                        ?: "Recommended extensions",
-                                    scanningMessage = "Scanning store for top content, quality & stability…",
-                                    isScanning = isScanningRecommendations,
-                                    summary = recommendationSummary,
-                                    recommendations = recommendedExtensions,
-                                    actionStateFor = { pkgName ->
-                                        val ext = availableByPkg[pkgName]
-                                        when {
-                                            pkgName in versions -> RecommendationActionState.Installed
-                                            ext != null &&
-                                                !MangaExtensionLoader.supportsLibraryVersion(
-                                                    ext.libVersion,
-                                                ) ->
-                                                RecommendationActionState.Incompatible
-                                            installing == pkgName -> RecommendationActionState.Installing()
-                                            else -> RecommendationActionState.Idle
-                                        }
-                                    },
-                                    onInstall = { rec ->
-                                        availableByPkg[rec.candidate.pkgName]?.let(::install)
-                                    },
-                                    onCancel = ::cancelRecommendationScan,
-                                    onDismiss = ::dismissRecommendations,
-                                    onRescan = { scanMangaRecommendations() },
-                                    installEnabled = !busy,
-                                )
-                            }
-                        }
-                        if (ready && !busy && filteredAvailable.isEmpty()) {
-                            item {
-                                HubEmpty(1, query.isNotBlank() || language.isNotEmpty()) {
-                                    section = 3
-                                    language = ""
-                                }
-                            }
-                        } else {
-                            items(filteredAvailable, key = { "available_${it.pkgName}" }) { ext ->
-                                val repo = repositories.find { it.baseUrl == ext.repoUrl }
-                                val subtitle = buildString {
-                                    append("v${ext.versionName}, ${ext.lang.uppercase()}")
-                                    repo?.name?.takeIf { it.isNotBlank() }?.let { append(" • $it") }
-                                }
-                                Column(modifier = Modifier.fillMaxWidth()) {
-                                    HubRow(
-                                        name = formatExtensionDisplayName(ext.name, ext.pkgName),
-                                        subtitle = subtitle,
-                                    ) {
-                                        HubInstall("Install", installing == ext.pkgName, !busy) { install(ext) }
-                                    }
-                                    HorizontalDivider(color = colors.divider)
-                                }
-                            }
-                        }
-                    }
-                    else -> {
-                        item(key = "updates_header") {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(bottom = 8.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
+                            item(key = "configured_header") {
                                 Text(
-                                    text = "Pending Updates (${filteredUpdates.size})",
+                                    text = "Configured Repositories (${repositories.size})",
                                     style = CinematicTokens.TitleMediumStyle.copy(
                                         color = CinematicTokens.TextPrimary,
                                         fontFeatureSettings = "tnum",
@@ -781,21 +465,368 @@ internal fun MangaHub(navigateUp: () -> Unit, mediaTabs: @Composable () -> Unit)
                                     ),
                                 )
                             }
-                        }
-                        if (ready && !busy && filteredUpdates.isEmpty()) {
-                            item {
-                                HubEmpty(2, query.isNotBlank() || language.isNotEmpty()) {}
-                            }
-                        } else {
-                            items(filteredUpdates, key = { "update_${it.pkgName}" }) { ext ->
-                                Column(modifier = Modifier.fillMaxWidth()) {
-                                    HubRow(
-                                        name = formatExtensionDisplayName(ext.name, ext.pkgName),
-                                        subtitle = "v${ext.versionName} • New update available",
+                            items(
+                                items = repositories.filter { it.name.contains(query, true) },
+                                key = { it.baseUrl },
+                            ) { repo ->
+                                CinematicSurface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    backgroundColor = colors.surface,
+                                    shape = shapes.card,
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(16.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        HubInstall("Update", installing == ext.pkgName, !busy) { install(ext) }
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                                        ) {
+                                            Text(
+                                                text = repo.name,
+                                                style = CinematicTokens.BodyMediumStyle.copy(
+                                                    color = CinematicTokens.TextPrimary,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                ),
+                                            )
+                                            if (!manager.approved(repo)) {
+                                                Text(
+                                                    text = "Repository not approved",
+                                                    style = CinematicTokens.BodySmallStyle.copy(
+                                                        color = colors.accent,
+                                                    ),
+                                                )
+                                            }
+                                            diagnostics[repo.baseUrl]?.let {
+                                                Text(
+                                                    text =
+                                                    "${it.format} · ${it.acceptedCount} accepted · " +
+                                                        "${it.unsupportedApiCount} unsupported API · " +
+                                                        "${it.contentRestrictedCount} restricted",
+                                                    style =
+                                                    CinematicTokens.BodySmallStyle.copy(
+                                                        color =
+                                                        CinematicTokens.TextSecondary,
+                                                    ),
+                                                )
+                                            }
+                                            Text(
+                                                text = "SHA-256 · ${repo.signingKeyFingerprint.take(16)}…",
+                                                style =
+                                                CinematicTokens.LabelTagStyle.copy(
+                                                    color =
+                                                    CinematicTokens.TextSecondary,
+                                                ),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                            if (!manager.approved(repo)) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .heightIn(min = CinematicTokens.ControlTouchTarget)
+                                                        .clickable { review = repo }
+                                                        .padding(end = 12.dp),
+                                                    contentAlignment = Alignment.CenterStart,
+                                                ) {
+                                                    Text(
+                                                        text = "Review repository",
+                                                        style = CinematicTokens.BodyMediumStyle.copy(
+                                                            color = colors.accent,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                        ),
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        IconButton(
+                                            onClick = { removing = repo },
+                                            modifier = Modifier.sizeIn(
+                                                minWidth = CinematicTokens.ControlTouchTarget,
+                                                minHeight = CinematicTokens.ControlTouchTarget,
+                                            ),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.DeleteOutline,
+                                                contentDescription = "Remove repository",
+                                                tint = CinematicTokens.Error,
+                                            )
+                                        }
                                     }
-                                    HorizontalDivider(color = colors.divider)
+                                }
+                            }
+                        }
+                        0 -> {
+                            if (filteredUntrusted.isNotEmpty()) {
+                                item(key = "manga_untrusted_review_banner") {
+                                    HubUntrustedBanner(
+                                        count = filteredUntrusted.size,
+                                        onReview = { filteredUntrusted.firstOrNull()?.let { trust = it } },
+                                    )
+                                }
+                            }
+
+                            if (ready &&
+                                !busy &&
+                                filteredInstalled.isEmpty() &&
+                                filteredUntrusted.isEmpty() &&
+                                problems.isEmpty()
+                            ) {
+                                item {
+                                    HubEmpty(0, query.isNotBlank() || language.isNotEmpty()) {
+                                        section = 1
+                                        language = ""
+                                    }
+                                }
+                            } else {
+                                items(filteredInstalled, key = { "installed_${it.pkgName}" }) { ext ->
+                                    val update = updates.find { it.pkgName == ext.pkgName }
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        HubRow(
+                                            name = formatExtensionDisplayName(ext.name, ext.pkgName),
+                                            subtitle = "v${ext.versionName}, ${ext.lang.uppercase()}, Trusted",
+                                            onClick = { managingInstalled = ext },
+                                        ) {
+                                            if (update != null) {
+                                                Surface(
+                                                    onClick = { install(update) },
+                                                    enabled = !busy,
+                                                    color = colors.accent,
+                                                    shape = shapes.small,
+                                                    shadowElevation = 0.dp,
+                                                    modifier = Modifier.heightIn(min = 36.dp),
+                                                ) {
+                                                    Text(
+                                                        text = "Update ${update.versionName}",
+                                                        style = CinematicTokens.LabelTagStyle.copy(
+                                                            color = colors.onAccent,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            fontFeatureSettings = "tnum",
+                                                        ),
+                                                        modifier = Modifier.padding(
+                                                            horizontal = 10.dp,
+                                                            vertical = 6.dp,
+                                                        ),
+                                                    )
+                                                }
+                                                Spacer(Modifier.width(6.dp))
+                                            }
+                                            Switch(
+                                                checked = true,
+                                                onCheckedChange = { manager.enable(ext.pkgName, false) },
+                                                colors = cinematicSwitchColors(),
+                                            )
+                                            HubPackageActions(
+                                                settings = { openAppSettings(context, ext.pkgName) },
+                                                uninstall = { uninstall(ext.pkgName) },
+                                            )
+                                        }
+                                        if (ext.sources.size > 1) {
+                                            ext.sources.forEach { source ->
+                                                val enabled = source.id.toString() !in disabled
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .heightIn(min = CinematicTokens.ControlTouchTarget)
+                                                        .padding(start = 12.dp, bottom = 6.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                ) {
+                                                    Column(modifier = Modifier.weight(1f)) {
+                                                        Text(
+                                                            text = source.name,
+                                                            style =
+                                                            CinematicTokens.BodyMediumStyle.copy(
+                                                                color =
+                                                                CinematicTokens.TextPrimary,
+                                                            ),
+                                                        )
+                                                        Text(
+                                                            text = "${source.lang.uppercase()} • ${source.id}",
+                                                            style = CinematicTokens.LabelTagStyle.copy(
+                                                                color = CinematicTokens.TextSecondary,
+                                                                fontFeatureSettings = "tnum",
+                                                            ),
+                                                        )
+                                                    }
+                                                    Switch(
+                                                        checked = enabled,
+                                                        onCheckedChange = { enable ->
+                                                            scope.launch {
+                                                                Injekt.get<ToggleMangaSource>()
+                                                                    .await(source.id, enable)
+                                                            }
+                                                        },
+                                                        colors = cinematicSwitchColors(),
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        HorizontalDivider(color = colors.divider)
+                                    }
+                                }
+
+                                items(filteredUntrusted, key = { "untrusted_${it.pkgName}" }) { ext ->
+                                    HubUntrustedRow(
+                                        name = formatExtensionDisplayName(ext.name, ext.pkgName),
+                                        versionName = ext.versionName,
+                                        onTrust = { trust = ext },
+                                        onUninstall = { uninstall(ext.pkgName) },
+                                    )
+                                }
+
+                                items(problems.keys.sorted(), key = { "blocked_$it" }) { pkg ->
+                                    val failure = problems.getValue(pkg)
+                                    val displayName = formatExtensionDisplayName(pkg)
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        HubRow(
+                                            name = displayName,
+                                            subtitle = failure.categoryLabel,
+                                            warning = true,
+                                            singleLineSubtitle = true,
+                                            onClick = { problemDetail = pkg to failure },
+                                        ) {
+                                            if (failure is MangaLoadFailure.ExtensionDisabled && !failure.bySystem) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .heightIn(min = CinematicTokens.ControlTouchTarget)
+                                                        .clickable { manager.enable(pkg, true) }
+                                                        .padding(horizontal = 8.dp),
+                                                    contentAlignment = Alignment.Center,
+                                                ) {
+                                                    Text(
+                                                        text = "Enable",
+                                                        style = CinematicTokens.BodyMediumStyle.copy(
+                                                            color = colors.accent,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                        ),
+                                                    )
+                                                }
+                                            }
+                                            HubPackageActions(
+                                                settings = { openAppSettings(context, pkg) },
+                                                uninstall = { uninstall(pkg) },
+                                            )
+                                        }
+                                        HorizontalDivider(color = colors.divider)
+                                    }
+                                }
+                            }
+                        }
+                        1 -> {
+                            if (available.isNotEmpty()) {
+                                item(key = "manga_suggest_best_row") {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(bottom = 10.dp),
+                                        horizontalArrangement = Arrangement.Start,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        SuggestBestChip(
+                                            hasRecommendations = recommendedExtensions.isNotEmpty(),
+                                            isScanning = isScanningRecommendations,
+                                            onClick = { scanMangaRecommendations() },
+                                        )
+                                    }
+                                }
+                            }
+                            if (isScanningRecommendations ||
+                                recommendedExtensions.isNotEmpty() ||
+                                !recommendationSummary.isNullOrBlank()
+                            ) {
+                                item(key = "manga_store_recommendations_card") {
+                                    StoreRecommendationsCard(
+                                        title = scannedStoreName?.let { "Recommended from $it" }
+                                            ?: "Recommended extensions",
+                                        scanningMessage = "Scanning store for top content, quality & stability…",
+                                        isScanning = isScanningRecommendations,
+                                        summary = recommendationSummary,
+                                        recommendations = recommendedExtensions,
+                                        actionStateFor = { pkgName ->
+                                            val ext = availableByPkg[pkgName]
+                                            when {
+                                                pkgName in versions -> RecommendationActionState.Installed
+                                                ext != null &&
+                                                    !MangaExtensionLoader.supportsLibraryVersion(
+                                                        ext.libVersion,
+                                                    ) ->
+                                                    RecommendationActionState.Incompatible
+                                                installing == pkgName -> RecommendationActionState.Installing()
+                                                else -> RecommendationActionState.Idle
+                                            }
+                                        },
+                                        onInstall = { rec ->
+                                            availableByPkg[rec.candidate.pkgName]?.let(::install)
+                                        },
+                                        onCancel = ::cancelRecommendationScan,
+                                        onDismiss = ::dismissRecommendations,
+                                        onRescan = { scanMangaRecommendations() },
+                                        installEnabled = !busy,
+                                    )
+                                }
+                            }
+                            if (ready && !busy && filteredAvailable.isEmpty()) {
+                                item {
+                                    HubEmpty(1, query.isNotBlank() || language.isNotEmpty()) {
+                                        section = 3
+                                        language = ""
+                                    }
+                                }
+                            } else {
+                                items(filteredAvailable, key = { "available_${it.pkgName}" }) { ext ->
+                                    val repo = repositories.find { it.baseUrl == ext.repoUrl }
+                                    val subtitle = buildString {
+                                        append("v${ext.versionName}, ${ext.lang.uppercase()}")
+                                        repo?.name?.takeIf { it.isNotBlank() }?.let { append(" • $it") }
+                                    }
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        HubRow(
+                                            name = formatExtensionDisplayName(ext.name, ext.pkgName),
+                                            subtitle = subtitle,
+                                        ) {
+                                            HubInstall("Install", installing == ext.pkgName, !busy) { install(ext) }
+                                        }
+                                        HorizontalDivider(color = colors.divider)
+                                    }
+                                }
+                            }
+                        }
+                        else -> {
+                            item(key = "updates_header") {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = 8.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = "Pending Updates (${filteredUpdates.size})",
+                                        style = CinematicTokens.TitleMediumStyle.copy(
+                                            color = CinematicTokens.TextPrimary,
+                                            fontFeatureSettings = "tnum",
+                                            fontWeight = FontWeight.Bold,
+                                        ),
+                                    )
+                                }
+                            }
+                            if (ready && !busy && filteredUpdates.isEmpty()) {
+                                item {
+                                    HubEmpty(2, query.isNotBlank() || language.isNotEmpty()) {}
+                                }
+                            } else {
+                                items(filteredUpdates, key = { "update_${it.pkgName}" }) { ext ->
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        HubRow(
+                                            name = formatExtensionDisplayName(ext.name, ext.pkgName),
+                                            subtitle = "v${ext.versionName} • New update available",
+                                        ) {
+                                            HubInstall("Update", installing == ext.pkgName, !busy) { install(ext) }
+                                        }
+                                        HorizontalDivider(color = colors.divider)
+                                    }
                                 }
                             }
                         }
