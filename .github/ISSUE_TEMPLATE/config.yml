@@ -1,11 +1,8 @@
 blank_issues_enabled: false
 contact_links:
-  - name: ❌ Help with Extensions
-    url: https://aniyomi.org/docs/faq/browse/extensions
-    about: For extension-related questions/issues
-  - name: 🧑‍💻 Aniyomi help discord
-    url: https://discord.gg/F32UjdJZrR
-    about: Common questions are answered here
-  - name: 🖥️ Aniyomi website
-    url: https://aniyomi.org/
-    about: Guides, troubleshooting, and answers to common questions
+  - name: 🖥️ Yakusoku website
+    url: https://getyakusoku.vercel.app/
+    about: Guides, downloads, and information about Yakusoku
+  - name: 📦 Latest release
+    url: https://github.com/WonderLost657/yakusoku/releases/latest
+    about: Check for the latest Yakusoku release before opening an issue

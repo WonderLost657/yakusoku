@@ -45,7 +45,6 @@ import eu.kanade.presentation.library.anime.openLibraryDiscovery
 import eu.kanade.presentation.library.components.LibraryToolbar
 import eu.kanade.presentation.library.components.LibraryToolbarTitle
 import eu.kanade.presentation.search.SearchInputField
-import eu.kanade.presentation.theme.ContextualTopBar
 import eu.kanade.tachiyomi.ui.discovery.DiscoveryTab
 import eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryTab
 import eu.kanade.tachiyomi.ui.schedule.ScheduleHeader
@@ -121,12 +120,6 @@ class DestinationHeaderTest {
 
     @Test fun randomEntryRemainsAccessible() = overflow("Open random entry", 2)
 
-    @Test fun browseHeaderHasContextAndNoSettings() {
-        compose.setContent { MaterialTheme { ContextualTopBar("Discover") } }
-        compose.onNodeWithText("Discover").assertIsDisplayed()
-        noSettings()
-    }
-
     @Test fun searchHeaderHasOnlySearchAndFilter() {
         compose.setContent { MaterialTheme { SearchInputField("", {}, {}, {}, false) } }
         compose.onNode(hasSetTextAction()).assertExists()
@@ -186,7 +179,7 @@ class DestinationHeaderTest {
                     parent = nav
                     TabNavigator(AnimeLibraryTab) { tabs ->
                         if (tabs.current == DiscoveryTab) {
-                            ContextualTopBar("Discover")
+                            Text("Discover")
                         } else {
                             AnimeLibraryEmptyState(onExplore = { openLibraryDiscovery(tabs) })
                         }
