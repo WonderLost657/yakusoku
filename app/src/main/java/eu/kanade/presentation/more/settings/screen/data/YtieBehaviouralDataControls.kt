@@ -28,6 +28,7 @@ import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.RadioButton
@@ -70,10 +71,13 @@ import eu.kanade.presentation.theme.KineticDialogSurface
 import eu.kanade.presentation.theme.cinematicCardAction
 import eu.kanade.presentation.theme.cinematicRadioColors
 import eu.kanade.presentation.theme.cinematicSwitchColors
+import eu.kanade.tachiyomi.data.reading.ReadingStore
 import eu.kanade.tachiyomi.data.tasterank.TasteRankCoordinator
 import eu.kanade.tachiyomi.data.tasterank.TasteRankModelStore
 import eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine
 import eu.kanade.tachiyomi.data.ytie.YtiePreferences
+import eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteSnapshotStore
+import eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteSyncService
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentMap
@@ -112,11 +116,13 @@ private class YtieBehaviouralState(
     val ytiePreferences: YtiePreferences,
     val ytieEngine: YtieBehaviouralEngine,
     val enabled: Boolean,
+    val useTrackerTaste: Boolean,
     val retentionDays: Int,
     val retainSearchQuery: Boolean,
     val statusLabel: String,
     val volumeSummary: String,
     val onToggleEnabled: (Boolean) -> Unit,
+    val onToggleUseTrackerTaste: (Boolean) -> Unit,
     val onToggleSearchQuery: (Boolean) -> Unit,
     val onSelectRetention: (Int) -> Unit,
     val onRefresh: () -> Unit,
@@ -135,10 +141,12 @@ private fun rememberYtieBehaviouralState(): YtieBehaviouralState {
     val getAnime = remember { Injekt.get<GetAnime>() }
 
     val enabledPref = remember(ytiePreferences) { ytiePreferences.enabled() }
+    val useTrackerTastePref = remember(ytiePreferences) { ytiePreferences.useTrackerTaste() }
     val searchQueryPref = remember(ytiePreferences) { ytiePreferences.storeSearchQueryText() }
     val retentionPref = remember(ytiePreferences) { ytiePreferences.rawEventRetentionDays() }
 
     val enabled by enabledPref.collectPrefAsState()
+    val useTrackerTaste by useTrackerTastePref.collectPrefAsState()
     val retainSearchQuery by searchQueryPref.collectPrefAsState()
     val retentionDays by retentionPref.collectPrefAsState()
     var refreshSema by remember { mutableIntStateOf(0) }
@@ -206,6 +214,9 @@ private fun rememberYtieBehaviouralState(): YtieBehaviouralState {
                     runCatching { Injekt.get<SourcePreferences>().clearSourceSelectionStats() }
                     runCatching { Injekt.get<TasteRankModelStore>().clear() }
                     runCatching { Injekt.get<TasteRankCoordinator>().setOptionalModelArtifact(null) }
+                    runCatching { Injekt.get<TrackerTasteSnapshotStore>().clear() }
+                    ytiePreferences.lastTrackerTasteSyncUtcMs().set(0L)
+                    runCatching { Injekt.get<ReadingStore>().invalidateTrackerTaste() }
                     withContext(Dispatchers.Main) {
                         refreshSema++
                         context.toast("Behavioural history cleared")
@@ -327,6 +338,7 @@ private fun rememberYtieBehaviouralState(): YtieBehaviouralState {
         ytiePreferences = ytiePreferences,
         ytieEngine = ytieEngine,
         enabled = enabled,
+        useTrackerTaste = useTrackerTaste,
         retentionDays = retentionDays,
         retainSearchQuery = retainSearchQuery,
         statusLabel = statusLabel,
@@ -334,6 +346,17 @@ private fun rememberYtieBehaviouralState(): YtieBehaviouralState {
         onToggleEnabled = { newValue ->
             enabledPref.set(newValue)
             ytieEngine.onRecordingToggled(newValue)
+        },
+        onToggleUseTrackerTaste = { newValue ->
+            useTrackerTastePref.set(newValue)
+            scope.launch(Dispatchers.IO) {
+                val service = runCatching { Injekt.get<TrackerTasteSyncService>() }.getOrNull() ?: return@launch
+                if (newValue) {
+                    runCatching { service.syncConnectedTrackers(force = false) }
+                } else {
+                    runCatching { service.refreshYtie() }
+                }
+            }
         },
         onToggleSearchQuery = { newValue ->
             searchQueryPref.set(newValue)
@@ -378,6 +401,14 @@ fun YtieBehaviouralSettingsCard() {
             icon = Icons.Outlined.Analytics,
             checked = state.enabled,
             onCheckedChange = state.onToggleEnabled,
+        )
+        SettingsRowDivider()
+        YtieSwitchRow(
+            title = "Use connected trackers",
+            subtitle = "Use connected Anime & Manga lists for your local taste profile and seen filtering",
+            icon = Icons.Outlined.Sync,
+            checked = state.useTrackerTaste,
+            onCheckedChange = state.onToggleUseTrackerTaste,
         )
         SettingsRowDivider()
         YtieSwitchRow(
@@ -675,6 +706,15 @@ fun getYtieBehaviouralGroup(): Preference.PreferenceGroup {
                 subtitle = "Status: ${state.statusLabel}",
                 onValueChanged = { newValue ->
                     state.ytieEngine.onRecordingToggled(newValue)
+                    true
+                },
+            ),
+            Preference.PreferenceItem.SwitchPreference(
+                preference = state.ytiePreferences.useTrackerTaste(),
+                title = "Use connected trackers",
+                subtitle = "Use connected Anime & Manga lists for your local taste profile and seen filtering",
+                onValueChanged = { newValue ->
+                    state.onToggleUseTrackerTaste(newValue)
                     true
                 },
             ),

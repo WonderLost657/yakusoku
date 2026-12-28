@@ -70,6 +70,10 @@ class ReadingStore(
         changed()
     }
 
+    fun invalidateTrackerTaste() {
+        changed(affectsAnime = true)
+    }
+
     private fun changed(affectsAnime: Boolean = prefs.transfer().get()) {
         cachedUsageStats = null
         if (affectsAnime) {

@@ -28,6 +28,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.Logout
@@ -35,6 +36,7 @@ import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.outlined.PlaylistAdd
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -43,6 +45,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -52,12 +55,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -97,13 +102,20 @@ import eu.kanade.tachiyomi.data.track.bangumi.BangumiApi
 import eu.kanade.tachiyomi.data.track.myanimelist.MyAnimeListApi
 import eu.kanade.tachiyomi.data.track.shikimori.ShikimoriApi
 import eu.kanade.tachiyomi.data.track.simkl.SimklApi
+import eu.kanade.tachiyomi.data.ytie.YtiePreferences
+import eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteSnapshot
+import eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteSnapshotStore
+import eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteSyncResult
+import eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteSyncService
 import eu.kanade.tachiyomi.ui.setting.track.TrackerLoginSession
 import eu.kanade.tachiyomi.util.system.openInBrowser
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toPersistentMap
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.withContext
 import mihon.core.designsystem.utils.recommendedContentMaxWidth
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.withUIContext
@@ -168,6 +180,25 @@ internal fun autoTrackStateLabel(state: AutoTrackState): String = when (state) {
     AutoTrackState.NEVER -> "Never"
 }
 
+internal fun formatTrackerTasteSyncSummary(
+    animeCount: Int,
+    mangaCount: Int,
+    lastSyncedUtcMs: Long,
+    nowUtcMs: Long = System.currentTimeMillis(),
+    connectedCount: Int,
+): String {
+    if (connectedCount <= 0) return "Connect a tracker to sync taste"
+    if (lastSyncedUtcMs <= 0L) return "Not synced yet"
+    val elapsedMs = (nowUtcMs - lastSyncedUtcMs).coerceAtLeast(0L)
+    val recency = when {
+        elapsedMs < 60_000L -> "Synced just now"
+        elapsedMs < 3_600_000L -> "Synced ${elapsedMs / 60_000L}m ago"
+        elapsedMs < 86_400_000L -> "Synced ${elapsedMs / 3_600_000L}h ago"
+        else -> "Synced ${elapsedMs / 86_400_000L}d ago"
+    }
+    return "$animeCount anime · $mangaCount manga · $recency"
+}
+
 object SettingsTrackingScreen : SearchableSettings {
 
     @ReadOnlyComposable
@@ -200,22 +231,33 @@ object SettingsTrackingScreen : SearchableSettings {
             }
         }
 
+        val scope = rememberCoroutineScope()
         val trackPreferences = remember { Injekt.get<TrackPreferences>() }
         val trackerManager = remember { Injekt.get<TrackerManager>() }
         val mangaSourceManager = remember { Injekt.get<MangaSourceManager>() }
         val animeSourceManager = remember { Injekt.get<AnimeSourceManager>() }
+        val ytiePreferences = remember { Injekt.get<YtiePreferences>() }
+        val trackerTasteSnapshotStore = remember { runCatching { Injekt.get<TrackerTasteSnapshotStore>() }.getOrNull() }
+        val trackerTasteSyncService = remember { runCatching { Injekt.get<TrackerTasteSyncService>() }.getOrNull() }
 
         val activeTrackerIdPref = remember(trackPreferences) { trackPreferences.activeTrackerId() }
         val autoUpdatePref = remember(trackPreferences) { trackPreferences.autoUpdateTrack() }
         val trackOnAddPref = remember(trackPreferences) { trackPreferences.trackOnAddingToLibrary() }
         val nextAiringPref = remember(trackPreferences) { trackPreferences.showNextEpisodeAiringTime() }
         val autoUpdateOnMarkPref = remember(trackPreferences) { trackPreferences.autoUpdateTrackOnMarkRead() }
+        val useTrackerTastePref = remember(ytiePreferences) { ytiePreferences.useTrackerTaste() }
+        val lastTrackerTasteSyncPref = remember(ytiePreferences) { ytiePreferences.lastTrackerTasteSyncUtcMs() }
 
         val activeTrackerId by activeTrackerIdPref.changes().collectAsState(initial = activeTrackerIdPref.get())
         val autoUpdate by autoUpdatePref.changes().collectAsState(initial = autoUpdatePref.get())
         val trackOnAdd by trackOnAddPref.changes().collectAsState(initial = trackOnAddPref.get())
         val showNextAiring by nextAiringPref.changes().collectAsState(initial = nextAiringPref.get())
         val autoTrackState by autoUpdateOnMarkPref.changes().collectAsState(initial = autoUpdateOnMarkPref.get())
+        val useTrackerTaste by useTrackerTastePref.changes().collectAsState(initial = useTrackerTastePref.get())
+        val lastTrackerTasteSyncUtcMs by lastTrackerTasteSyncPref.changes()
+            .collectAsState(initial = lastTrackerTasteSyncPref.get())
+        var tasteSnapshot by remember { mutableStateOf<TrackerTasteSnapshot?>(null) }
+        var isSyncingTaste by remember { mutableStateOf(false) }
 
         val standardTrackers = remember(trackerManager) {
             listOf(
@@ -263,6 +305,11 @@ object SettingsTrackingScreen : SearchableSettings {
         val loginStates by loginStatesFlow.collectAsState(initial = initialLoginStates)
 
         val connectedCount = remember(loginStates) { loginStates.values.count { it } }
+        LaunchedEffect(trackerTasteSnapshotStore, lastTrackerTasteSyncUtcMs, connectedCount) {
+            tasteSnapshot = withContext(Dispatchers.IO) {
+                trackerTasteSnapshotStore?.load()
+            }
+        }
         val activeTrackerName = remember(activeTrackerId, trackerManager) {
             trackerManager.get(activeTrackerId)?.name
         }
@@ -384,6 +431,78 @@ object SettingsTrackingScreen : SearchableSettings {
                             icon = Icons.Outlined.DoneAll,
                             badgeText = autoTrackStateLabel(autoTrackState),
                             onClick = { showAutoTrackDialog = true },
+                        )
+                    }
+
+                    TrackingSectionLabel("Personalization")
+                    SettingsGroup {
+                        TrackingSwitchRow(
+                            title = "Use connected trackers for YTIE",
+                            subtitle = "Use connected Anime & Manga lists to build your local YTIE taste profile " +
+                                "and filter already-seen titles",
+                            icon = Icons.Outlined.AutoAwesome,
+                            checked = useTrackerTaste,
+                            maxSubtitleLines = 2,
+                            onCheckedChange = { enabled ->
+                                useTrackerTastePref.set(enabled)
+                                scope.launchIO {
+                                    val service = trackerTasteSyncService ?: return@launchIO
+                                    if (enabled) {
+                                        runCatching { service.syncConnectedTrackers(force = false) }
+                                    } else {
+                                        runCatching { service.refreshYtie() }
+                                    }
+                                }
+                            },
+                        )
+                        SettingsRowDivider()
+                        TrackerTasteSyncActionRow(
+                            title = "Sync taste from trackers",
+                            subtitle = formatTrackerTasteSyncSummary(
+                                animeCount = tasteSnapshot?.animeEntries?.size ?: 0,
+                                mangaCount = tasteSnapshot?.mangaEntries?.size ?: 0,
+                                lastSyncedUtcMs = lastTrackerTasteSyncUtcMs,
+                                connectedCount = connectedCount,
+                            ),
+                            enabled = useTrackerTaste && connectedCount > 0,
+                            isSyncing = isSyncingTaste,
+                            onClick = {
+                                if (isSyncingTaste) return@TrackerTasteSyncActionRow
+                                isSyncingTaste = true
+                                scope.launchIO {
+                                    val service = trackerTasteSyncService
+                                    val message = if (service == null) {
+                                        "Tracker taste sync unavailable"
+                                    } else {
+                                        when (
+                                            val result = runCatching {
+                                                service.syncConnectedTrackers(force = true)
+                                            }.getOrNull()
+                                        ) {
+                                            is TrackerTasteSyncResult.Success -> {
+                                                val updated = result.snapshot
+                                                withUIContext { tasteSnapshot = updated }
+                                                val animeN = updated.animeEntries.size
+                                                val mangaN = updated.mangaEntries.size
+                                                if (result.failedTrackerIds.isNotEmpty() &&
+                                                    result.syncedTrackerIds.isEmpty()
+                                                ) {
+                                                    "Could not reach trackers; used local data " +
+                                                        "($animeN anime, $mangaN manga)"
+                                                } else {
+                                                    "Synced $animeN anime and $mangaN manga for YTIE"
+                                                }
+                                            }
+                                            TrackerTasteSyncResult.Skipped -> "Tracker taste sync skipped"
+                                            null -> "Failed to sync taste from trackers"
+                                        }
+                                    }
+                                    withUIContext {
+                                        isSyncingTaste = false
+                                        context.toast(message)
+                                    }
+                                }
+                            },
                         )
                     }
 
@@ -515,10 +634,13 @@ object SettingsTrackingScreen : SearchableSettings {
     @Composable
     override fun getPreferences(): List<Preference> {
         val context = LocalContext.current
+        val scope = rememberCoroutineScope()
         val trackPreferences = remember { Injekt.get<TrackPreferences>() }
         val trackerManager = remember { Injekt.get<TrackerManager>() }
         val mangaSourceManager = remember { Injekt.get<MangaSourceManager>() }
         val animeSourceManager = remember { Injekt.get<AnimeSourceManager>() }
+        val ytiePreferences = remember { Injekt.get<YtiePreferences>() }
+        val trackerTasteSyncService = remember { runCatching { Injekt.get<TrackerTasteSyncService>() }.getOrNull() }
         val autoTrackStatePref = trackPreferences.autoUpdateTrackOnMarkRead()
         val activeTrackerId by trackPreferences.activeTrackerId().changes().collectAsState(
             trackPreferences.activeTrackerId().get(),
@@ -584,6 +706,23 @@ object SettingsTrackingScreen : SearchableSettings {
                     .associateWith { stringResource(it.titleRes) }
                     .toPersistentMap(),
                 title = stringResource(AYMR.strings.pref_auto_update_manga_on_mark_read),
+            ),
+            Preference.PreferenceItem.SwitchPreference(
+                preference = ytiePreferences.useTrackerTaste(),
+                title = "Use connected trackers for YTIE",
+                subtitle = "Use connected Anime & Manga lists to build your local YTIE taste profile " +
+                    "and filter already-seen titles",
+                onValueChanged = { enabled ->
+                    scope.launchIO {
+                        val service = trackerTasteSyncService ?: return@launchIO
+                        if (enabled) {
+                            runCatching { service.syncConnectedTrackers(force = false) }
+                        } else {
+                            runCatching { service.refreshYtie() }
+                        }
+                    }
+                    true
+                },
             ),
             Preference.PreferenceGroup(
                 title = stringResource(MR.strings.services),
@@ -970,6 +1109,7 @@ private fun TrackingSwitchRow(
     subtitle: String,
     icon: ImageVector,
     checked: Boolean,
+    maxSubtitleLines: Int = 1,
     onCheckedChange: (Boolean) -> Unit,
 ) {
     val colors = CinematicTheme.colors
@@ -1003,7 +1143,7 @@ private fun TrackingSwitchRow(
             Text(
                 text = subtitle,
                 style = CinematicTokens.BodySmallStyle.copy(color = colors.textSecondary),
-                maxLines = 1,
+                maxLines = maxSubtitleLines,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -1012,6 +1152,79 @@ private fun TrackingSwitchRow(
             onCheckedChange = null,
             colors = cinematicSwitchColors(),
         )
+    }
+}
+
+@Composable
+private fun TrackerTasteSyncActionRow(
+    title: String,
+    subtitle: String,
+    enabled: Boolean,
+    isSyncing: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = CinematicTheme.colors
+    val clickable = enabled && !isSyncing
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (clickable) {
+                    Modifier.cinematicCardAction(label = title, onClick = onClick)
+                } else {
+                    Modifier.semantics { if (!enabled) disabled() }
+                },
+            )
+            .alpha(if (enabled) 1f else 0.55f)
+            .heightIn(min = 64.dp)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.Sync,
+            contentDescription = null,
+            modifier = Modifier.size(21.dp),
+            tint = colors.textSecondary,
+        )
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = title,
+                style = CinematicTokens.BodyLargeStyle.copy(
+                    fontWeight = FontWeight.Medium,
+                    color = colors.textPrimary,
+                ),
+            )
+            Text(
+                text = subtitle,
+                style = CinematicTokens.BodySmallStyle.copy(color = colors.textSecondary),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (isSyncing) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(20.dp),
+                strokeWidth = 2.dp,
+                color = colors.accent,
+            )
+        } else {
+            Surface(
+                shape = CinematicTokens.ShapePill,
+                color = colors.elevatedSurface,
+                border = BorderStroke(1.dp, colors.divider),
+            ) {
+                Text(
+                    text = "Sync",
+                    style = CinematicTokens.LabelMediumStyle.copy(
+                        color = colors.textPrimary,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                    maxLines = 1,
+                )
+            }
+        }
     }
 }
 

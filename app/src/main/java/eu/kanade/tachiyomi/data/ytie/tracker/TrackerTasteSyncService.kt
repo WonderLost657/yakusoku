@@ -17,6 +17,8 @@ import eu.kanade.tachiyomi.data.track.simkl.Simkl
 import eu.kanade.tachiyomi.data.track.suwayomi.Suwayomi
 import eu.kanade.tachiyomi.data.ytie.YtiePreferences
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.entries.anime.interactor.GetLibraryAnime
@@ -26,6 +28,7 @@ import tachiyomi.domain.library.anime.LibraryAnime
 import tachiyomi.domain.library.manga.LibraryManga
 import tachiyomi.domain.track.anime.interactor.GetAnimeTracks
 import tachiyomi.domain.track.manga.interactor.GetMangaTracks
+import kotlin.time.Duration.Companion.hours
 
 sealed interface TrackerTasteSyncResult {
     data object Skipped : TrackerTasteSyncResult
@@ -50,103 +53,168 @@ class TrackerTasteSyncService(
     private val getAnimeTracks: GetAnimeTracks,
     private val getMangaTracks: GetMangaTracks,
     private val nowUtcMs: () -> Long = System::currentTimeMillis,
+    private val onPostSyncRefresh: (suspend () -> Unit)? = null,
 ) {
-    suspend fun syncConnectedTrackers(force: Boolean = false): TrackerTasteSyncResult {
+    private val syncMutex = Mutex()
+
+    suspend fun syncConnectedTrackers(
+        force: Boolean = false,
+        nowUtcMs: Long = this.nowUtcMs(),
+    ): TrackerTasteSyncResult {
         if (!ytiePreferences.useTrackerTaste().get()) {
             return TrackerTasteSyncResult.Skipped
         }
 
-        val loggedInTrackers = trackerManager.loggedInTrackers()
-        val animeCollected = mutableListOf<TrackerTasteEntry>()
-        val mangaCollected = mutableListOf<TrackerTasteEntry>()
-        val syncedTrackerIds = mutableListOf<Long>()
-        val failedTrackerIds = mutableListOf<Long>()
+        val outcome: TrackerTasteSyncResult = syncMutex.withLock {
+            val loggedInTrackers = trackerManager.loggedInTrackers()
+            val loggedInIds = loggedInTrackers.map { it.id }.toSet()
+            val lastSync = ytiePreferences.lastTrackerTasteSyncUtcMs().get()
+            val existing = snapshotStore.load()
 
-        var cachedLibraryAnime: List<LibraryAnime>? = null
-        var cachedLibraryManga: List<LibraryManga>? = null
-
-        suspend fun loadLocalAnime(): List<LibraryAnime> {
-            return cachedLibraryAnime ?: getLibraryAnime.await().also { cachedLibraryAnime = it }
-        }
-
-        suspend fun loadLocalManga(): List<LibraryManga> {
-            return cachedLibraryManga ?: getLibraryManga.await().also { cachedLibraryManga = it }
-        }
-
-        suspend fun appendLocalFallback(tracker: Tracker) {
-            if (tracker is AnimeTracker) {
-                animeCollected += extractLocalAnimeEntries(tracker, loadLocalAnime())
-            }
-            if (tracker is MangaTracker) {
-                mangaCollected += extractLocalMangaEntries(tracker, loadLocalManga())
-            }
-        }
-
-        for (tracker in loggedInTrackers) {
-            when (tracker) {
-                is Anilist -> {
-                    try {
-                        val (anime, manga) = tracker.fetchTasteEntries()
-                        animeCollected += anime
-                        mangaCollected += manga
-                        syncedTrackerIds += tracker.id
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Throwable) {
-                        logcat(LogPriority.WARN, e) {
-                            "Failed remote taste sync for AniList; falling back to local tracks"
-                        }
-                        failedTrackerIds += tracker.id
-                        appendLocalFallback(tracker)
-                    }
+            if (loggedInTrackers.isEmpty()) {
+                if (!force && existing == null && lastSync == 0L) {
+                    return@withLock TrackerTasteSyncResult.Skipped
                 }
-                is MyAnimeList -> {
-                    try {
-                        val (anime, manga) = tracker.fetchTasteEntries()
-                        animeCollected += anime
-                        mangaCollected += manga
-                        syncedTrackerIds += tracker.id
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Throwable) {
-                        logcat(LogPriority.WARN, e) {
-                            "Failed remote taste sync for MyAnimeList; falling back to local tracks"
-                        }
-                        failedTrackerIds += tracker.id
-                        appendLocalFallback(tracker)
-                    }
+                snapshotStore.clear()
+                ytiePreferences.lastTrackerTasteSyncUtcMs().set(0L)
+                return@withLock TrackerTasteSyncResult.Success(
+                    snapshot = TrackerTasteSnapshot(
+                        syncedAtUtcMs = 0L,
+                        connectedTrackerIds = emptyList(),
+                        animeEntries = emptyList(),
+                        mangaEntries = emptyList(),
+                    ),
+                    syncedTrackerIds = emptyList(),
+                    failedTrackerIds = emptyList(),
+                )
+            }
+
+            if (!force &&
+                lastSync > 0L &&
+                (nowUtcMs - lastSync) in 0L until SYNC_TTL_MS &&
+                existing?.connectedTrackerIds?.toSet() == loggedInIds
+            ) {
+                return@withLock TrackerTasteSyncResult.Skipped
+            }
+
+            val animeCollected = mutableListOf<TrackerTasteEntry>()
+            val mangaCollected = mutableListOf<TrackerTasteEntry>()
+            val syncedTrackerIds = mutableListOf<Long>()
+            val failedTrackerIds = mutableListOf<Long>()
+
+            var cachedLibraryAnime: List<LibraryAnime>? = null
+            var cachedLibraryManga: List<LibraryManga>? = null
+
+            suspend fun loadLocalAnime(): List<LibraryAnime> {
+                return cachedLibraryAnime ?: getLibraryAnime.await().also { cachedLibraryAnime = it }
+            }
+
+            suspend fun loadLocalManga(): List<LibraryManga> {
+                return cachedLibraryManga ?: getLibraryManga.await().also { cachedLibraryManga = it }
+            }
+
+            suspend fun appendLocalFallback(tracker: Tracker) {
+                if (tracker is AnimeTracker) {
+                    animeCollected += extractLocalAnimeEntries(tracker, loadLocalAnime())
                 }
-                else -> {
-                    try {
-                        appendLocalFallback(tracker)
-                        syncedTrackerIds += tracker.id
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Throwable) {
-                        logcat(LogPriority.WARN, e) {
-                            "Failed local taste extraction for ${tracker.name} (id=${tracker.id})"
-                        }
-                        failedTrackerIds += tracker.id
-                    }
+                if (tracker is MangaTracker) {
+                    mangaCollected += extractLocalMangaEntries(tracker, loadLocalManga())
                 }
             }
+
+            for (tracker in loggedInTrackers) {
+                when (tracker) {
+                    is Anilist -> {
+                        try {
+                            val (anime, manga) = tracker.fetchTasteEntries()
+                            animeCollected += anime
+                            mangaCollected += manga
+                            syncedTrackerIds += tracker.id
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Throwable) {
+                            logcat(LogPriority.WARN, e) {
+                                "Failed remote taste sync for AniList; falling back to local tracks"
+                            }
+                            failedTrackerIds += tracker.id
+                            appendLocalFallback(tracker)
+                        }
+                    }
+                    is MyAnimeList -> {
+                        try {
+                            val (anime, manga) = tracker.fetchTasteEntries()
+                            animeCollected += anime
+                            mangaCollected += manga
+                            syncedTrackerIds += tracker.id
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Throwable) {
+                            logcat(LogPriority.WARN, e) {
+                                "Failed remote taste sync for MyAnimeList; falling back to local tracks"
+                            }
+                            failedTrackerIds += tracker.id
+                            appendLocalFallback(tracker)
+                        }
+                    }
+                    else -> {
+                        try {
+                            appendLocalFallback(tracker)
+                            syncedTrackerIds += tracker.id
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Throwable) {
+                            logcat(LogPriority.WARN, e) {
+                                "Failed local taste extraction for ${tracker.name} (id=${tracker.id})"
+                            }
+                            failedTrackerIds += tracker.id
+                        }
+                    }
+                }
+            }
+
+            val snapshot = TrackerTasteSnapshot(
+                syncedAtUtcMs = nowUtcMs,
+                connectedTrackerIds = loggedInTrackers.map { it.id }.distinct(),
+                animeEntries = deduplicateEntries(animeCollected),
+                mangaEntries = deduplicateEntries(mangaCollected),
+            )
+            snapshotStore.save(snapshot)
+            ytiePreferences.lastTrackerTasteSyncUtcMs().set(nowUtcMs)
+
+            TrackerTasteSyncResult.Success(
+                snapshot = snapshot,
+                syncedTrackerIds = syncedTrackerIds.distinct(),
+                failedTrackerIds = failedTrackerIds.distinct(),
+            )
         }
 
-        val syncedAt = nowUtcMs()
-        val snapshot = TrackerTasteSnapshot(
-            syncedAtUtcMs = syncedAt,
-            connectedTrackerIds = loggedInTrackers.map { it.id }.distinct(),
-            animeEntries = deduplicateEntries(animeCollected),
-            mangaEntries = deduplicateEntries(mangaCollected),
-        )
-        snapshotStore.save(snapshot)
-        ytiePreferences.lastTrackerTasteSyncUtcMs().set(syncedAt)
+        if (outcome is TrackerTasteSyncResult.Success) {
+            refreshYtie()
+        }
+        return outcome
+    }
 
-        return TrackerTasteSyncResult.Success(
-            snapshot = snapshot,
-            syncedTrackerIds = syncedTrackerIds.distinct(),
-            failedTrackerIds = failedTrackerIds.distinct(),
-        )
+    suspend fun removeTrackerAndRefresh(trackerId: Long) {
+        val updated = syncMutex.withLock {
+            val afterRemove = snapshotStore.removeTracker(trackerId)
+            if (afterRemove != null) {
+                val hasEntries = afterRemove.animeEntries.isNotEmpty() || afterRemove.mangaEntries.isNotEmpty()
+                if (!hasEntries) {
+                    ytiePreferences.lastTrackerTasteSyncUtcMs().set(0L)
+                    if (afterRemove.connectedTrackerIds.isEmpty()) {
+                        snapshotStore.clear()
+                    }
+                }
+            }
+            afterRemove
+        }
+        if (updated != null) {
+            refreshYtie()
+        }
+    }
+
+    suspend fun refreshYtie() {
+        onPostSyncRefresh?.invoke()
     }
 
     private suspend fun extractLocalAnimeEntries(
@@ -235,6 +303,8 @@ class TrackerTasteSyncService(
     }
 
     internal companion object {
+        val SYNC_TTL_MS: Long = 24.hours.inWholeMilliseconds
+
         fun normalizeScore100(tenPointScore: Double): Double? {
             if (!tenPointScore.isFinite() || tenPointScore <= 0.0) return null
             return (tenPointScore * 10.0).coerceIn(0.0, 100.0)

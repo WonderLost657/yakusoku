@@ -514,6 +514,23 @@ class AppModule(
                 getLibraryManga = get(),
                 getAnimeTracks = get(),
                 getMangaTracks = get(),
+                onPostSyncRefresh = {
+                    try {
+                        get<eu.kanade.tachiyomi.data.tastefusion.TasteFusionPipeline>()
+                            .runIncrementalUpdate(forceRebuild = true)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (_: Throwable) {
+                    }
+                    runCatching {
+                        get<eu.kanade.tachiyomi.data.reading.ReadingStore>()
+                            .invalidateTrackerTaste()
+                    }
+                    runCatching {
+                        get<eu.kanade.tachiyomi.data.tasterank.TasteRankRecommendationCache>()
+                            .invalidateAll()
+                    }
+                },
             )
         }
 

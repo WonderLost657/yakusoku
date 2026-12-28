@@ -23,6 +23,7 @@ import eu.kanade.tachiyomi.data.track.myanimelist.MyAnimeList
 import eu.kanade.tachiyomi.data.track.myanimelist.MyAnimeListApi
 import eu.kanade.tachiyomi.data.ytie.YtiePreferences
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
@@ -78,7 +79,10 @@ class TrackerTasteSyncServiceTest {
         tempDir.deleteRecursively()
     }
 
-    private fun createService(nowMs: Long = 1_700_000_000_000L): TrackerTasteSyncService {
+    private fun createService(
+        nowMs: Long = 1_700_000_000_000L,
+        onPostSyncRefresh: (suspend () -> Unit)? = null,
+    ): TrackerTasteSyncService {
         return TrackerTasteSyncService(
             trackerManager = trackerManager,
             ytiePreferences = prefs,
@@ -88,6 +92,7 @@ class TrackerTasteSyncServiceTest {
             getAnimeTracks = getAnimeTracks,
             getMangaTracks = getMangaTracks,
             nowUtcMs = { nowMs },
+            onPostSyncRefresh = onPostSyncRefresh,
         )
     }
 
@@ -521,5 +526,145 @@ class TrackerTasteSyncServiceTest {
 
         snapshotStore.clear()
         assertNull(snapshotStore.load())
+    }
+
+    @Test
+    fun `ttl skips network when fresh and connected tracker ids match`() = runTest {
+        val baseNow = 1_700_000_000_000L
+        val anilist = mockk<Anilist>()
+        every { anilist.id } returns TrackerManager.ANILIST
+        every { anilist.name } returns "AniList"
+        every { trackerManager.loggedInTrackers() } returns listOf(anilist)
+        coEvery { anilist.fetchTasteEntries() } returns (emptyList<TrackerTasteEntry>() to emptyList())
+
+        var refreshCount = 0
+        val service = createService(nowMs = baseNow) { refreshCount++ }
+
+        val first = service.syncConnectedTrackers(force = false, nowUtcMs = baseNow)
+        assertTrue(first is TrackerTasteSyncResult.Success)
+        assertEquals(1, refreshCount)
+        coVerify(exactly = 1) { anilist.fetchTasteEntries() }
+
+        // Within 24h TTL and identical connected IDs -> skipped without network or refresh
+        val skipped = service.syncConnectedTrackers(
+            force = false,
+            nowUtcMs = baseNow + TrackerTasteSyncService.SYNC_TTL_MS - 1_000L,
+        )
+        assertEquals(TrackerTasteSyncResult.Skipped, skipped)
+        assertEquals(1, refreshCount)
+        coVerify(exactly = 1) { anilist.fetchTasteEntries() }
+
+        // force = true bypasses TTL
+        val forced = service.syncConnectedTrackers(
+            force = true,
+            nowUtcMs = baseNow + 60_000L,
+        )
+        assertTrue(forced is TrackerTasteSyncResult.Success)
+        assertEquals(2, refreshCount)
+        coVerify(exactly = 2) { anilist.fetchTasteEntries() }
+    }
+
+    @Test
+    fun `force false resyncs when tracker added removed or ttl expired`() = runTest {
+        val baseNow = 1_700_000_000_000L
+        val anilist = mockk<Anilist>()
+        val mal = mockk<MyAnimeList>()
+        every { anilist.id } returns TrackerManager.ANILIST
+        every { anilist.name } returns "AniList"
+        every { mal.id } returns 1L
+        every { mal.name } returns "MyAnimeList"
+        coEvery { anilist.fetchTasteEntries() } returns (emptyList<TrackerTasteEntry>() to emptyList())
+        coEvery { mal.fetchTasteEntries() } returns (emptyList<TrackerTasteEntry>() to emptyList())
+
+        var refreshCount = 0
+        val service = createService(nowMs = baseNow) { refreshCount++ }
+
+        // Initial sync with AniList only
+        every { trackerManager.loggedInTrackers() } returns listOf(anilist)
+        assertTrue(service.syncConnectedTrackers(force = false, nowUtcMs = baseNow) is TrackerTasteSyncResult.Success)
+        assertEquals(1, refreshCount)
+
+        // Adding MAL invalidates TTL match even 1 minute later
+        every { trackerManager.loggedInTrackers() } returns listOf(anilist, mal)
+        val afterAdd = service.syncConnectedTrackers(force = false, nowUtcMs = baseNow + 60_000L)
+        assertTrue(afterAdd is TrackerTasteSyncResult.Success)
+        assertEquals(2, refreshCount)
+
+        // Removing MAL invalidates TTL match
+        every { trackerManager.loggedInTrackers() } returns listOf(anilist)
+        val afterRemove = service.syncConnectedTrackers(force = false, nowUtcMs = baseNow + 120_000L)
+        assertTrue(afterRemove is TrackerTasteSyncResult.Success)
+        assertEquals(3, refreshCount)
+
+        // After 24h TTL expires, same tracker list re-syncs
+        val afterExpiry = service.syncConnectedTrackers(
+            force = false,
+            nowUtcMs = baseNow + 120_000L + TrackerTasteSyncService.SYNC_TTL_MS,
+        )
+        assertTrue(afterExpiry is TrackerTasteSyncResult.Success)
+        assertEquals(4, refreshCount)
+
+        // When all trackers disconnect, snapshot and timestamp clear and refresh fires
+        every { trackerManager.loggedInTrackers() } returns emptyList()
+        val afterDisconnect = service.syncConnectedTrackers(
+            force = false,
+            nowUtcMs = baseNow + 200_000L + TrackerTasteSyncService.SYNC_TTL_MS,
+        )
+        assertTrue(afterDisconnect is TrackerTasteSyncResult.Success)
+        assertNull(snapshotStore.load())
+        assertEquals(0L, prefs.lastTrackerTasteSyncUtcMs().get())
+        assertEquals(5, refreshCount)
+    }
+
+    @Test
+    fun `removeTrackerAndRefresh purges entries clears timestamp when empty and refreshes`() = runTest {
+        val syncedAt = 1_700_000_000_000L
+        snapshotStore.save(
+            TrackerTasteSnapshot(
+                syncedAtUtcMs = syncedAt,
+                connectedTrackerIds = listOf(1L, 2L),
+                animeEntries = listOf(
+                    TrackerTasteEntry(
+                        trackerId = 1L,
+                        trackerName = "MyAnimeList",
+                        mediaType = TrackerMediaType.ANIME,
+                        remoteId = 10L,
+                        malId = 10L,
+                        title = "MAL Anime",
+                        status = TrackerTasteStatus.COMPLETED,
+                        normalizedScore = 80.0,
+                    ),
+                    TrackerTasteEntry(
+                        trackerId = 2L,
+                        trackerName = "AniList",
+                        mediaType = TrackerMediaType.ANIME,
+                        remoteId = 20L,
+                        anilistId = 20L,
+                        title = "AL Anime",
+                        status = TrackerTasteStatus.CURRENT,
+                        normalizedScore = 85.0,
+                    ),
+                ),
+                mangaEntries = emptyList(),
+            ),
+        )
+        prefs.lastTrackerTasteSyncUtcMs().set(syncedAt)
+
+        var refreshCount = 0
+        val service = createService { refreshCount++ }
+
+        service.removeTrackerAndRefresh(2L)
+        assertEquals(1, refreshCount)
+        val mid = snapshotStore.load()
+        assertNotNull(mid)
+        assertEquals(listOf(1L), mid!!.connectedTrackerIds)
+        assertEquals(1, mid.animeEntries.size)
+        assertEquals(1L, mid.animeEntries[0].trackerId)
+        assertEquals(syncedAt, prefs.lastTrackerTasteSyncUtcMs().get())
+
+        service.removeTrackerAndRefresh(1L)
+        assertEquals(2, refreshCount)
+        assertNull(snapshotStore.load())
+        assertEquals(0L, prefs.lastTrackerTasteSyncUtcMs().get())
     }
 }

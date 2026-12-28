@@ -308,6 +308,16 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
             }.onFailure {
                 logcat(LogPriority.ERROR, it) { "Failed to enqueue TasteFusionWorker on foreground" }
             }
+            runCatching {
+                val ytiePrefs = Injekt.get<eu.kanade.tachiyomi.data.ytie.YtiePreferences>()
+                val trackerManager = Injekt.get<eu.kanade.tachiyomi.data.track.TrackerManager>()
+                if (ytiePrefs.useTrackerTaste().get() && trackerManager.loggedInTrackers().isNotEmpty()) {
+                    Injekt.get<eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteSyncService>()
+                        .syncConnectedTrackers(force = false)
+                }
+            }.onFailure {
+                logcat(LogPriority.WARN, it) { "Failed to sync tracker taste on foreground" }
+            }
         }
     }
 
