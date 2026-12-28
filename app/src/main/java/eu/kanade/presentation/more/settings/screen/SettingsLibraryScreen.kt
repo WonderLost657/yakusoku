@@ -130,6 +130,8 @@ internal fun countUserCategories(categories: List<Category>): Int =
 
 internal fun formatUpdateCadenceLabel(intervalHours: Int): String = when (intervalHours) {
     0 -> "Manual"
+    1 -> "Every hour"
+    6 -> "Every 6 hours"
     168 -> "Weekly"
     else -> "Every ${intervalHours}h"
 }
@@ -255,6 +257,8 @@ object SettingsLibraryScreen : SearchableSettings {
 
         val updateIntervalEntries = listOf(
             0 to stringResource(MR.strings.update_never),
+            1 to "Every hour",
+            6 to stringResource(MR.strings.update_6hour),
             12 to stringResource(MR.strings.update_12hour),
             24 to stringResource(MR.strings.update_24hour),
             48 to stringResource(MR.strings.update_48hour),
@@ -336,8 +340,8 @@ object SettingsLibraryScreen : SearchableSettings {
                     selected = autoUpdateInterval,
                     onSelect = {
                         autoUpdateIntervalPref.set(it)
-                        MangaLibraryUpdateJob.setupTask(context, it)
-                        AnimeLibraryUpdateJob.setupTask(context, it)
+                        MangaLibraryUpdateJob.setupTask(context, it, forceUpdate = true)
+                        AnimeLibraryUpdateJob.setupTask(context, it, forceUpdate = true)
                         activeDialog = null
                     },
                     onDismiss = { activeDialog = null },
@@ -353,8 +357,8 @@ object SettingsLibraryScreen : SearchableSettings {
                         deviceRestrictionsPref.set(newSelected)
                         // Post to event looper so scheduled jobs read the updated preference value.
                         ContextCompat.getMainExecutor(context).execute {
-                            MangaLibraryUpdateJob.setupTask(context)
-                            AnimeLibraryUpdateJob.setupTask(context)
+                            MangaLibraryUpdateJob.setupTask(context, forceUpdate = true)
+                            AnimeLibraryUpdateJob.setupTask(context, forceUpdate = true)
                         }
                         activeDialog = null
                     },
@@ -925,6 +929,8 @@ object SettingsLibraryScreen : SearchableSettings {
                     preference = autoUpdateIntervalPref,
                     entries = persistentMapOf(
                         0 to stringResource(MR.strings.update_never),
+                        1 to "Every hour",
+                        6 to stringResource(MR.strings.update_6hour),
                         12 to stringResource(MR.strings.update_12hour),
                         24 to stringResource(MR.strings.update_24hour),
                         48 to stringResource(MR.strings.update_48hour),
@@ -933,8 +939,8 @@ object SettingsLibraryScreen : SearchableSettings {
                     ),
                     title = stringResource(MR.strings.pref_library_update_interval),
                     onValueChanged = {
-                        MangaLibraryUpdateJob.setupTask(context, it)
-                        AnimeLibraryUpdateJob.setupTask(context, it)
+                        MangaLibraryUpdateJob.setupTask(context, it, forceUpdate = true)
+                        AnimeLibraryUpdateJob.setupTask(context, it, forceUpdate = true)
                         true
                     },
                 ),
@@ -951,8 +957,8 @@ object SettingsLibraryScreen : SearchableSettings {
                     onValueChanged = {
                         // Post to event looper to allow the preference to be updated.
                         ContextCompat.getMainExecutor(context).execute {
-                            MangaLibraryUpdateJob.setupTask(context)
-                            AnimeLibraryUpdateJob.setupTask(context)
+                            MangaLibraryUpdateJob.setupTask(context, forceUpdate = true)
+                            AnimeLibraryUpdateJob.setupTask(context, forceUpdate = true)
                         }
                         true
                     },

@@ -25,12 +25,16 @@ class SettingsLibraryScreenTest {
     @Test
     fun `formatUpdateCadenceLabel and overview text cover manual hourly and weekly intervals`() {
         assertEquals("Manual", formatUpdateCadenceLabel(0))
+        assertEquals("Every hour", formatUpdateCadenceLabel(1))
+        assertEquals("Every 6 hours", formatUpdateCadenceLabel(6))
         assertEquals("Every 12h", formatUpdateCadenceLabel(12))
         assertEquals("Every 24h", formatUpdateCadenceLabel(24))
         assertEquals("Every 48h", formatUpdateCadenceLabel(48))
         assertEquals("Every 72h", formatUpdateCadenceLabel(72))
         assertEquals("Weekly", formatUpdateCadenceLabel(168))
         assertEquals("Updates: Manual", formatUpdateCadenceOverviewText(0))
+        assertEquals("Updates: Every hour", formatUpdateCadenceOverviewText(1))
+        assertEquals("Updates: Every 6 hours", formatUpdateCadenceOverviewText(6))
         assertEquals("Updates: Every 24h", formatUpdateCadenceOverviewText(24))
         assertEquals("Updates: Weekly", formatUpdateCadenceOverviewText(168))
     }

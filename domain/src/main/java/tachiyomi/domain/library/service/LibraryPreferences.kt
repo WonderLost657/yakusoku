@@ -53,22 +53,17 @@ class LibraryPreferences(
 
     fun mangaLastUpdatedTimestamp() = preferenceStore.getLong(Preference.appStateKey("manga_update_last_timestamp"), 0L)
     fun lastUpdatedTimestamp() = preferenceStore.getLong(Preference.appStateKey("library_update_last_timestamp"), 0L)
-    fun autoUpdateInterval() = preferenceStore.getInt("pref_library_update_interval_key", 0)
+    fun autoUpdateInterval() = preferenceStore.getInt("pref_library_update_interval_key", 1)
 
     fun autoUpdateDeviceRestrictions() = preferenceStore.getStringSet(
         "library_update_restriction",
-        setOf(
-            DEVICE_ONLY_ON_WIFI,
-        ),
+        emptySet(),
     )
 
     fun autoUpdateItemRestrictions() = preferenceStore.getStringSet(
         "library_update_manga_restriction",
         setOf(
-            ENTRY_HAS_UNVIEWED,
             ENTRY_NON_COMPLETED,
-            ENTRY_NON_VIEWED,
-            ENTRY_OUTSIDE_RELEASE_PERIOD,
         ),
     )
 

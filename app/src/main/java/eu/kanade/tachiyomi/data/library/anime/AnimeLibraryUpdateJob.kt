@@ -82,11 +82,13 @@ class AnimeLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
     private val updateAnimeFromRemote: UpdateAnimeFromRemote = Injekt.get()
 
     private val notifier = AnimeLibraryUpdateNotifier(context)
+    private val isSilentBackground: Boolean
+        get() = isSilentBackgroundRun(tags)
 
     private var animeToUpdate: List<LibraryAnime> = mutableListOf()
 
     override suspend fun doWork(): Result {
-        if (tags.contains(WORK_NAME_AUTO)) {
+        if (isSilentBackground) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
                 val preferences = Injekt.get<LibraryPreferences>()
                 val restrictions = preferences.autoUpdateDeviceRestrictions().get()
@@ -96,10 +98,12 @@ class AnimeLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
             }
         }
 
-        try {
-            setForeground(getForegroundInfo())
-        } catch (e: IllegalStateException) {
-            logcat(LogPriority.ERROR, e) { "Not allowed to set foreground job" }
+        if (!isSilentBackground) {
+            try {
+                setForeground(getForegroundInfo())
+            } catch (e: IllegalStateException) {
+                logcat(LogPriority.ERROR, e) { "Not allowed to set foreground job" }
+            }
         }
 
         libraryPreferences.lastUpdatedTimestamp().set(Instant.now().toEpochMilli())
@@ -116,7 +120,9 @@ class AnimeLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
                 logcat(LogPriority.ERROR, e)
                 Result.failure()
             } finally {
-                notifier.cancelProgressNotification()
+                if (!isSilentBackground) {
+                    notifier.cancelProgressNotification()
+                }
             }
         }
     }
@@ -230,7 +236,9 @@ class AnimeLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
             }
             .sortedBy { it.anime.title }
 
-        notifier.showQueueSizeWarningNotificationIfNeeded(animeToUpdate)
+        if (!isSilentBackground) {
+            notifier.showQueueSizeWarningNotificationIfNeeded(animeToUpdate)
+        }
 
         if (skippedUpdates.isNotEmpty()) {
             // TODO: surface skipped reasons to user?
@@ -311,18 +319,20 @@ class AnimeLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
                 .awaitAll()
         }
 
-        notifier.cancelProgressNotification()
+        if (!isSilentBackground) {
+            notifier.cancelProgressNotification()
 
-        if (newUpdates.isNotEmpty()) {
-            notifier.showUpdateNotifications(newUpdates)
-        }
+            if (newUpdates.isNotEmpty()) {
+                notifier.showUpdateNotifications(newUpdates)
+            }
 
-        if (failedUpdates.isNotEmpty()) {
-            val errorFile = writeErrorFile(failedUpdates)
-            notifier.showUpdateErrorNotification(
-                failedUpdates.size,
-                errorFile.getUriCompat(context),
-            )
+            if (failedUpdates.isNotEmpty()) {
+                val errorFile = writeErrorFile(failedUpdates)
+                notifier.showUpdateErrorNotification(
+                    failedUpdates.size,
+                    errorFile.getUriCompat(context),
+                )
+            }
         }
     }
 
@@ -356,11 +366,13 @@ class AnimeLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
         ensureActive()
 
         updatingAnime.add(anime)
-        notifier.showProgressNotification(
-            updatingAnime,
-            completed.get(),
-            animeToUpdate.size,
-        )
+        if (!isSilentBackground) {
+            notifier.showProgressNotification(
+                updatingAnime,
+                completed.get(),
+                animeToUpdate.size,
+            )
+        }
 
         block()
 
@@ -368,11 +380,13 @@ class AnimeLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
 
         updatingAnime.remove(anime)
         completed.getAndIncrement()
-        notifier.showProgressNotification(
-            updatingAnime,
-            completed.get(),
-            animeToUpdate.size,
-        )
+        if (!isSilentBackground) {
+            notifier.showProgressNotification(
+                updatingAnime,
+                completed.get(),
+                animeToUpdate.size,
+            )
+        }
     }
 
     /**
@@ -409,8 +423,10 @@ class AnimeLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
 
     companion object {
         private const val TAG = "AnimeLibraryUpdate"
-        private const val WORK_NAME_AUTO = "AnimeLibraryUpdate-auto"
-        private const val WORK_NAME_MANUAL = "AnimeLibraryUpdate-manual"
+        internal const val WORK_NAME_AUTO = "AnimeLibraryUpdate-auto"
+        internal const val WORK_NAME_MANUAL = "AnimeLibraryUpdate-manual"
+
+        internal fun isSilentBackgroundRun(tags: Set<String>): Boolean = tags.contains(WORK_NAME_AUTO)
 
         private const val ERROR_LOG_HELP_URL = "https://aniyomi.org/docs/guides/troubleshooting/"
 
@@ -428,6 +444,7 @@ class AnimeLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
         fun setupTask(
             context: Context,
             prefInterval: Int? = null,
+            forceUpdate: Boolean = true,
         ) {
             val preferences = Injekt.get<LibraryPreferences>()
             val interval = prefInterval ?: preferences.autoUpdateInterval().get()
@@ -455,7 +472,7 @@ class AnimeLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
                 val request = PeriodicWorkRequestBuilder<AnimeLibraryUpdateJob>(
                     interval.toLong(),
                     TimeUnit.HOURS,
-                    10,
+                    15,
                     TimeUnit.MINUTES,
                 )
                     .addTag(TAG)
@@ -466,7 +483,7 @@ class AnimeLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
 
                 context.workManager.enqueueUniquePeriodicWork(
                     WORK_NAME_AUTO,
-                    ExistingPeriodicWorkPolicy.UPDATE,
+                    if (forceUpdate) ExistingPeriodicWorkPolicy.UPDATE else ExistingPeriodicWorkPolicy.KEEP,
                     request,
                 )
             } else {

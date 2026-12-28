@@ -206,6 +206,8 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
             runCatching {
                 eu.kanade.tachiyomi.data.notification.airing.EpisodeAiringNotificationJob.setupTask(this@App)
                 eu.kanade.tachiyomi.data.updater.AppUpdateJob.setupTask(this@App)
+                eu.kanade.tachiyomi.data.library.anime.AnimeLibraryUpdateJob.setupTask(this@App, forceUpdate = false)
+                eu.kanade.tachiyomi.data.library.manga.MangaLibraryUpdateJob.setupTask(this@App, forceUpdate = false)
             }.onFailure {
                 logcat(LogPriority.WARN, it) { "Skipping WorkManager notification job scheduling in secondary process" }
             }

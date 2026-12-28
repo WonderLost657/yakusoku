@@ -86,12 +86,14 @@ class MangaLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
     private val mangaFetchInterval: MangaFetchInterval = Injekt.get()
 
     private val notifier = MangaLibraryUpdateNotifier(context)
+    private val isSilentBackground: Boolean
+        get() = isSilentBackgroundRun(tags)
 
     private var mangaToUpdate: List<LibraryManga> = mutableListOf()
 
     override suspend fun doWork(): Result {
         if (!Injekt.get<LocalProfileStore>().isCurrent()) return Result.failure()
-        if (tags.contains(WORK_NAME_AUTO)) {
+        if (isSilentBackground) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
                 val preferences = Injekt.get<LibraryPreferences>()
                 val restrictions = preferences.autoUpdateDeviceRestrictions().get()
@@ -106,10 +108,12 @@ class MangaLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
             }
         }
 
-        try {
-            setForeground(getForegroundInfo())
-        } catch (e: IllegalStateException) {
-            logcat(LogPriority.ERROR, e) { "Not allowed to set foreground job" }
+        if (!isSilentBackground) {
+            try {
+                setForeground(getForegroundInfo())
+            } catch (e: IllegalStateException) {
+                logcat(LogPriority.ERROR, e) { "Not allowed to set foreground job" }
+            }
         }
 
         libraryPreferences.mangaLastUpdatedTimestamp().set(Instant.now().toEpochMilli())
@@ -127,7 +131,9 @@ class MangaLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
                 logcat(LogPriority.ERROR, e)
                 Result.failure()
             } finally {
-                notifier.cancelProgressNotification()
+                if (!isSilentBackground) {
+                    notifier.cancelProgressNotification()
+                }
             }
         }
     }
@@ -221,7 +227,9 @@ class MangaLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
             }
             .sortedBy { it.manga.title }
 
-        notifier.showQueueSizeWarningNotificationIfNeeded(mangaToUpdate)
+        if (!isSilentBackground) {
+            notifier.showQueueSizeWarningNotificationIfNeeded(mangaToUpdate)
+        }
 
         if (skippedUpdates.isNotEmpty()) {
             // TODO: surface skipped reasons to user?
@@ -302,18 +310,20 @@ class MangaLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
                 .awaitAll()
         }
 
-        notifier.cancelProgressNotification()
+        if (!isSilentBackground) {
+            notifier.cancelProgressNotification()
 
-        if (newUpdates.isNotEmpty()) {
-            notifier.showUpdateNotifications(newUpdates)
-        }
+            if (newUpdates.isNotEmpty()) {
+                notifier.showUpdateNotifications(newUpdates)
+            }
 
-        if (failedUpdates.isNotEmpty()) {
-            val errorFile = writeErrorFile(failedUpdates)
-            notifier.showUpdateErrorNotification(
-                failedUpdates.size,
-                errorFile.getUriCompat(context),
-            )
+            if (failedUpdates.isNotEmpty()) {
+                val errorFile = writeErrorFile(failedUpdates)
+                notifier.showUpdateErrorNotification(
+                    failedUpdates.size,
+                    errorFile.getUriCompat(context),
+                )
+            }
         }
     }
 
@@ -356,11 +366,13 @@ class MangaLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
         ensureActive()
 
         updatingManga.add(manga)
-        notifier.showProgressNotification(
-            updatingManga,
-            completed.get(),
-            mangaToUpdate.size,
-        )
+        if (!isSilentBackground) {
+            notifier.showProgressNotification(
+                updatingManga,
+                completed.get(),
+                mangaToUpdate.size,
+            )
+        }
 
         block()
 
@@ -368,11 +380,13 @@ class MangaLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
 
         updatingManga.remove(manga)
         completed.getAndIncrement()
-        notifier.showProgressNotification(
-            updatingManga,
-            completed.get(),
-            mangaToUpdate.size,
-        )
+        if (!isSilentBackground) {
+            notifier.showProgressNotification(
+                updatingManga,
+                completed.get(),
+                mangaToUpdate.size,
+            )
+        }
     }
 
     /**
@@ -409,8 +423,10 @@ class MangaLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
 
     companion object {
         private const val TAG = "LibraryUpdate"
-        private const val WORK_NAME_AUTO = "LibraryUpdate-auto"
-        private const val WORK_NAME_MANUAL = "LibraryUpdate-manual"
+        internal const val WORK_NAME_AUTO = "LibraryUpdate-auto"
+        internal const val WORK_NAME_MANUAL = "LibraryUpdate-manual"
+
+        internal fun isSilentBackgroundRun(tags: Set<String>): Boolean = tags.contains(WORK_NAME_AUTO)
 
         private const val ERROR_LOG_HELP_URL = "https://aniyomi.org/help/guides/troubleshooting"
         private const val MANGA_PER_SOURCE_QUEUE_WARNING_THRESHOLD = 60
@@ -427,6 +443,7 @@ class MangaLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
         fun setupTask(
             context: Context,
             prefInterval: Int? = null,
+            forceUpdate: Boolean = true,
         ) {
             val preferences = Injekt.get<LibraryPreferences>()
             val interval = prefInterval ?: preferences.autoUpdateInterval().get()
@@ -454,7 +471,7 @@ class MangaLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
                 val request = PeriodicWorkRequestBuilder<MangaLibraryUpdateJob>(
                     interval.toLong(),
                     TimeUnit.HOURS,
-                    10,
+                    15,
                     TimeUnit.MINUTES,
                 )
                     .addTag(TAG)
@@ -465,7 +482,7 @@ class MangaLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
 
                 context.workManager.enqueueUniquePeriodicWork(
                     WORK_NAME_AUTO,
-                    ExistingPeriodicWorkPolicy.UPDATE,
+                    if (forceUpdate) ExistingPeriodicWorkPolicy.UPDATE else ExistingPeriodicWorkPolicy.KEEP,
                     request,
                 )
             } else {
