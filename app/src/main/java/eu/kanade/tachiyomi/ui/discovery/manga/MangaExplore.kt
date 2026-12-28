@@ -339,6 +339,10 @@ internal class MangaExploreModel(
     private val tasteRankCoordinatorProvider: () -> TasteRankCoordinator? = {
         runCatching { Injekt.get<TasteRankCoordinator>() }.getOrNull()
     },
+    private val trackerTasteSnapshotStoreProvider: () ->
+    eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteSnapshotStore? = {
+        runCatching { Injekt.get<eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteSnapshotStore>() }.getOrNull()
+    },
 ) : ScreenModel {
     var filter by mutableStateOf<CatalogueFilter?>(null)
         private set
@@ -466,7 +470,8 @@ internal class MangaExploreModel(
                 store.prefs.reading().changes(),
                 store.prefs.transfer().changes(),
                 store.prefs.rawEventRetentionDays().changes(),
-            ) { incognito, readingEnabled, transferEnabled, _ ->
+                store.prefs.useTrackerTaste().changes(),
+            ) { incognito, readingEnabled, transferEnabled, _, _ ->
                 Triple(incognito, readingEnabled, transferEnabled)
             }.collectLatest { (incognito, readingEnabled, transferEnabled) ->
                 if (incognito || !readingEnabled || !store.hasCurrentOwner()) {
@@ -488,9 +493,23 @@ internal class MangaExploreModel(
                     }.collectLatest { (titles, ids) ->
                         val ranked = withContext(Dispatchers.Default) {
                             val profile = store.project().profile
+                            val trackerExclusion = if (store.prefs.useTrackerTaste().get()) {
+                                eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteMapper.buildExclusionSet(
+                                    withContext(Dispatchers.IO) {
+                                        trackerTasteSnapshotStoreProvider()?.load()?.mangaEntries.orEmpty()
+                                    },
+                                )
+                            } else {
+                                eu.kanade.tachiyomi.data.ytie.tracker.TrackerExclusionSet()
+                            }
                             val eligible = pool.filter { work ->
                                 work.id.toString() !in ids &&
-                                    work.allTitles().none { CanonicalMangaMatcher.normalizeTitle(it) in titles }
+                                    work.id.toLong() !in trackerExclusion.anilistIds &&
+                                    work.allTitles().none {
+                                        CanonicalMangaMatcher.normalizeTitle(it) in titles ||
+                                            eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteMapper
+                                                .normalizeTitle(it) in trackerExclusion.normalizedTitles
+                                    }
                             }
                             val artifact = tasteRankCoordinatorProvider()?.activeModelArtifact()
                             val validArtifact = artifact?.takeIf {

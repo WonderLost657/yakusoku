@@ -1059,4 +1059,76 @@ class LocalAnimeRecommendationEngineTest {
         assertEquals(1, clearedResult.items.size)
         assertEquals("Steel Ball Run", clearedResult.items[0].title)
     }
+
+    @Test
+    fun `tracker anime entries exclude completed dropped titles and keep planning eligible while enriching taste`() {
+        val trackerEntries = listOf(
+            eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteEntry(
+                trackerId = 2L,
+                trackerName = "AniList",
+                mediaType = eu.kanade.tachiyomi.data.ytie.tracker.TrackerMediaType.ANIME,
+                remoteId = 501L,
+                anilistId = 501L,
+                title = "Seen Sci-Fi Show",
+                status = eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteStatus.COMPLETED,
+                normalizedScore = 90.0,
+                genres = listOf("Sci-Fi"),
+                studiosOrAuthors = listOf("Sunrise"),
+            ),
+            eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteEntry(
+                trackerId = 2L,
+                trackerName = "AniList",
+                mediaType = eu.kanade.tachiyomi.data.ytie.tracker.TrackerMediaType.ANIME,
+                remoteId = 502L,
+                anilistId = 502L,
+                title = "Dropped Romance",
+                status = eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteStatus.DROPPED,
+                normalizedScore = 30.0,
+                genres = listOf("Romance"),
+            ),
+            eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteEntry(
+                trackerId = 2L,
+                trackerName = "AniList",
+                mediaType = eu.kanade.tachiyomi.data.ytie.tracker.TrackerMediaType.ANIME,
+                remoteId = 503L,
+                anilistId = 503L,
+                title = "Planned Sci-Fi Show",
+                status = eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteStatus.PLANNING,
+                genres = listOf("Sci-Fi"),
+            ),
+        )
+
+        val candidates = listOf(
+            createMediaItem("anilist_501", "Different Alias", genres = listOf("Sci-Fi")).copy(anilistId = 501),
+            createMediaItem("anilist_999", "Dropped Romance", genres = listOf("Romance")).copy(anilistId = 999),
+            createMediaItem("anilist_503", "Planned Sci-Fi Show", genres = listOf("Sci-Fi"), score = "80%")
+                .copy(anilistId = 503),
+            createMediaItem("anilist_600", "Unseen Romance", genres = listOf("Romance"), score = "80%")
+                .copy(anilistId = 600),
+        )
+
+        val profile = engine.buildTasteProfile(
+            library = emptyList(),
+            history = emptyList(),
+            localAnimeById = emptyMap(),
+            trackerAnimeEntries = trackerEntries,
+        )
+        assertTrue(501L in profile.excludedAnilistIds)
+        assertTrue(502L in profile.excludedAnilistIds)
+        assertFalse(503L in profile.excludedAnilistIds)
+        assertTrue((profile.positiveGenreWeights["sci-fi"] ?: 0.0) > 0.0)
+        assertTrue((profile.negativeGenreWeights["romance"] ?: 0.0) > 0.0)
+        assertTrue((profile.explicitFeatures["studios"]?.get("sunrise") ?: 0.0) > 0.0)
+
+        val result = engine.computeRecommendations(
+            candidates = candidates,
+            library = emptyList(),
+            history = emptyList(),
+            localAnimeById = emptyMap(),
+            trackerAnimeEntries = trackerEntries,
+        )
+
+        assertTrue(result.isPersonalized)
+        assertEquals(listOf("Planned Sci-Fi Show", "Unseen Romance"), result.items.map { it.title })
+    }
 }

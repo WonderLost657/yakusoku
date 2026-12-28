@@ -775,4 +775,155 @@ class TasteFusionIntegrationAndBenchmarkTest {
             )
         }
     }
+
+    @Test
+    fun trackerTasteSnapshotFeedsAnimeAndMangaAndRespectsLocalPrecedenceAndToggle() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val snapshotDir = File(context.cacheDir, "tracker_taste_it_${System.nanoTime()}").apply { mkdirs() }
+        try {
+            val snapshotStore = eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteSnapshotStore(snapshotDir)
+            val snapshot = eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteSnapshot(
+                syncedAtUtcMs = 1_760_000_123_000L,
+                connectedTrackerIds = listOf(2L),
+                animeEntries = listOf(
+                    eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteEntry(
+                        trackerId = 2L,
+                        trackerName = "AniList",
+                        mediaType = eu.kanade.tachiyomi.data.ytie.tracker.TrackerMediaType.ANIME,
+                        remoteId = 1001L,
+                        anilistId = 1001L,
+                        title = "Action Classic",
+                        status = eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteStatus.REPEATING,
+                        normalizedScore = 90.0,
+                        progress = 12,
+                        genres = listOf("Action"),
+                    ),
+                    eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteEntry(
+                        trackerId = 2L,
+                        trackerName = "AniList",
+                        mediaType = eu.kanade.tachiyomi.data.ytie.tracker.TrackerMediaType.ANIME,
+                        remoteId = 1002L,
+                        anilistId = 1002L,
+                        title = "Dropped Romance",
+                        status = eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteStatus.DROPPED,
+                        normalizedScore = 25.0,
+                        progress = 2,
+                        genres = listOf("Romance"),
+                    ),
+                ),
+                mangaEntries = listOf(
+                    eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteEntry(
+                        trackerId = 2L,
+                        trackerName = "AniList",
+                        mediaType = eu.kanade.tachiyomi.data.ytie.tracker.TrackerMediaType.MANGA,
+                        remoteId = 2001L,
+                        anilistId = 2001L,
+                        title = "Sci-Fi Manga",
+                        status = eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteStatus.COMPLETED,
+                        normalizedScore = 92.0,
+                        progress = 40,
+                        genres = listOf("Sci-Fi"),
+                    ),
+                    eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteEntry(
+                        trackerId = 2L,
+                        trackerName = "AniList",
+                        mediaType = eu.kanade.tachiyomi.data.ytie.tracker.TrackerMediaType.MANGA,
+                        remoteId = 2002L,
+                        anilistId = 2002L,
+                        title = "Dropped Comedy Manga",
+                        status = eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteStatus.DROPPED,
+                        normalizedScore = 30.0,
+                        progress = 3,
+                        genres = listOf("Comedy"),
+                    ),
+                ),
+            )
+            assertTrue(snapshotStore.save(snapshot))
+
+            val animePipeline = TasteFusionPipeline(
+                ytieRepository = ytieRepo,
+                contentSenseRepository = csRepo,
+                behaviourSenseRepository = bsRepo,
+                tasteFusionRepository = tfRepo,
+                animeRepository = AnimeRepositoryImpl(handler),
+                ytiePreferences = prefs,
+                feedbackRepository = feedbackRepo,
+                recommendationPreferences = recPrefs,
+                ytieEngine = ytieEngine,
+                nowUtcMs = { fakeUtc.get() },
+                trackerTasteSnapshotStore = snapshotStore,
+            )
+
+            // Local explicit DISLIKE on anilist:1001 must beat tracker REPEATING/90%
+            feedbackRepo.toggle(
+                target = eu.kanade.domain.feedback.FeedbackTarget(
+                    animeKey = "anilist:1001",
+                    anilistId = 1001,
+                    features = mapOf("genres" to listOf("action")),
+                ),
+                selected = eu.kanade.domain.feedback.Reaction.DISLIKE,
+            )
+
+            prefs.useTrackerTaste().set(true)
+            assertTrue(animePipeline.runIncrementalUpdate().updated)
+            val animeProfile = tfRepo.getProfile()!!
+            assertTrue(animeProfile.featurePreferences.values.any { it.affinity > 0f })
+            assertTrue(animeProfile.featurePreferences.values.any { it.affinity < 0f })
+            assertEquals("DISLIKE", animeProfile.explicitPreferences.explicitAnimeReactions["anilist:1001"])
+            assertEquals("DISLIKE", animeProfile.explicitPreferences.explicitAnimeReactions["anilist:1002"])
+            assertFalse("anilist:1001" in animeProfile.explicitPreferences.favoriteAnimeKeys)
+
+            // Fresh sync timestamp must bypass stale checkpoint and recompute
+            snapshotStore.save(snapshot.copy(syncedAtUtcMs = snapshot.syncedAtUtcMs + 10_000L))
+            assertTrue(animePipeline.runIncrementalUpdate().updated)
+
+            // Disabling useTrackerTaste clears tracker cold-start features
+            prefs.useTrackerTaste().set(false)
+            assertTrue(animePipeline.runIncrementalUpdate().updated)
+            val disabledAnimeProfile = tfRepo.getProfile()!!
+            assertNull(disabledAnimeProfile.explicitPreferences.explicitAnimeReactions["anilist:1002"])
+            assertTrue(disabledAnimeProfile.featurePreferences.isEmpty())
+
+            // Manga ReadingStore parity check
+            val owner = eu.kanade.tachiyomi.data.profile.LocalProfileStore(context)
+            val base = eu.kanade.domain.base.BasePreferences(context, InMemoryPreferenceStore())
+            val incognito = io.mockk.mockk<eu.kanade.domain.source.manga.interactor.GetMangaIncognitoState>()
+            io.mockk.every { incognito.await(any()) } returns false
+            val mangaStore = ReadingStore(
+                db = handler,
+                owner = owner,
+                prefs = prefs,
+                base = base,
+                cache = rankCache,
+                anime = tfRepo,
+                incognito = incognito,
+                feedbackRepositoryProvider = { feedbackRepo },
+                trackerTasteSnapshotStore = snapshotStore,
+            )
+
+            prefs.useTrackerTaste().set(true)
+            prefs.transfer().set(false)
+            // Explicit local manga DISLIKE on manga:anilist:2001 wins over tracker LIKE/92%
+            feedbackRepo.toggle(
+                target = eu.kanade.domain.feedback.FeedbackTarget(
+                    animeKey = "manga:anilist:2001",
+                    anilistId = 2001,
+                    features = mapOf("genres" to listOf("sci-fi")),
+                ),
+                selected = eu.kanade.domain.feedback.Reaction.DISLIKE,
+            )
+            val mangaProfile = mangaStore.project().profile
+            assertTrue(mangaProfile.featurePreferences.values.any { it.affinity > 0f })
+            assertTrue(mangaProfile.featurePreferences.values.any { it.affinity < 0f })
+            assertEquals("DISLIKE", mangaProfile.explicitPreferences.explicitAnimeReactions["anilist_manga:2001"])
+            assertEquals("DISLIKE", mangaProfile.explicitPreferences.explicitAnimeReactions["anilist_manga:2002"])
+
+            prefs.useTrackerTaste().set(false)
+            val disabledMangaProfile = mangaStore.project().profile
+            assertTrue(disabledMangaProfile.featurePreferences.isEmpty())
+            assertNull(disabledMangaProfile.explicitPreferences.explicitAnimeReactions["anilist_manga:2002"])
+        } finally {
+            snapshotDir.deleteRecursively()
+        }
+    }
 }

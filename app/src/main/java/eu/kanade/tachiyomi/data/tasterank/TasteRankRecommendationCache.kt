@@ -31,6 +31,7 @@ data class TasteRankCacheKey(
     val ytieRecordingEnabled: Boolean,
     val invalidationEpoch: Long,
     val recentShownCountsHash: Int = 0,
+    val trackerSyncedAtUtcMs: Long = 0L,
 )
 
 data class CachedTasteRankOutput(

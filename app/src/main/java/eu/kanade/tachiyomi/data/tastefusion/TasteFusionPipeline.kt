@@ -7,6 +7,9 @@ import eu.kanade.domain.recommendation.service.RecommendationPreferences
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.data.ytie.YtieBehaviouralEngine
 import eu.kanade.tachiyomi.data.ytie.YtiePreferences
+import eu.kanade.tachiyomi.data.ytie.tracker.TrackerExplicitSignals
+import eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteMapper
+import eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteSnapshotStore
 import eu.kanade.tachiyomi.ui.player.StreamLanguage
 import eu.kanade.tachiyomi.ui.player.settings.AudioPreferences
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
@@ -83,6 +86,7 @@ class TasteFusionPipeline(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val nowUtcMs: () -> Long = System::currentTimeMillis,
     private val onProfileUpdated: (() -> Unit)? = null,
+    private val trackerTasteSnapshotStore: TrackerTasteSnapshotStore? = null,
 ) {
     private val runMutex = Mutex()
     private val resetEpoch = AtomicLong(0L)
@@ -97,10 +101,16 @@ class TasteFusionPipeline(
 
     private var checkpoint: Checkpoint? = null
 
-    private fun fingerprint(now: Long, spoilers: Boolean): String {
+    private fun fingerprint(
+        now: Long,
+        spoilers: Boolean,
+        useTrackerTaste: Boolean,
+        trackerSyncedAtUtcMs: Long,
+    ): String {
         val fields = listOf(
             now, spoilers, resetEpoch.get(), ytieEngine?.recordingGeneration,
             ytiePreferences.enabled().get(), ytieEngine?.isRecordingActive(),
+            useTrackerTaste, trackerSyncedAtUtcMs,
             feedbackRepository?.state?.value?.account,
             playerPreferences?.preferredStreamLanguage()?.get(), playerPreferences?.preferredStreamQuality()?.get(),
             audioPreferences?.preferredAudioLanguages()?.get(), subtitlePreferences?.preferredSubLanguages()?.get(),
@@ -136,10 +146,21 @@ class TasteFusionPipeline(
             val started = System.nanoTime()
             val generation = tasteFusionRepository.inputGeneration
             val fbState = feedbackRepository?.state?.value
-            val key = fingerprint(now, includeSpoilers)
-            fun settingsCurrent() = ytieEngine?.ownerCurrent?.invoke() != false &&
-                fbState?.document === feedbackRepository?.state?.value?.document &&
-                key == fingerprint(now, includeSpoilers)
+            val useTrackerTaste = ytiePreferences.useTrackerTaste().get()
+            val trackerSnapshot = if (useTrackerTaste) trackerTasteSnapshotStore?.load() else null
+            val trackerSyncedAt = trackerSnapshot?.syncedAtUtcMs ?: 0L
+            val key = fingerprint(now, includeSpoilers, useTrackerTaste, trackerSyncedAt)
+            fun settingsCurrent(): Boolean {
+                val currentUseTracker = ytiePreferences.useTrackerTaste().get()
+                val currentTrackerSyncedAt = if (currentUseTracker) {
+                    trackerTasteSnapshotStore?.load()?.syncedAtUtcMs ?: 0L
+                } else {
+                    0L
+                }
+                return ytieEngine?.ownerCurrent?.invoke() != false &&
+                    fbState?.document === feedbackRepository?.state?.value?.document &&
+                    key == fingerprint(now, includeSpoilers, currentUseTracker, currentTrackerSyncedAt)
+            }
             val previous = checkpoint
             if (!forceRebuild &&
                 previous?.key == key &&
@@ -175,7 +196,11 @@ class TasteFusionPipeline(
                 val prevProfile = tasteFusionRepository.getProfile()
                 // buildProfile consumes only ledger.evidences. Avoid a second SQL/JSON pass.
                 val ledger = emptyLedger(now).copy(evidences = activeEvidences)
-                val coldStartRecords = buildColdStartRecords(libraryAnime)
+                val trackerAnimeEntries = trackerSnapshot?.animeEntries.orEmpty()
+                val coldStartRecords = mergeColdStartRecords(
+                    local = buildColdStartRecords(libraryAnime),
+                    tracker = TrackerTasteMapper.toAnimeColdStartRecords(trackerAnimeEntries),
+                )
                 val observed = activeEvidences.mapTo(HashSet()) { it.canonicalAnimeKey }
                 val charAnimeKeys = activeEvidences
                     .filter {
@@ -201,7 +226,16 @@ class TasteFusionPipeline(
                     emptyList()
                 }
 
-                val mergedExplicit = enrichExplicitFromExistingRepos(storedExplicit, libraryAnime, fbState?.document)
+                val localExplicit = enrichExplicitFromExistingRepos(
+                    storedExplicit,
+                    libraryAnime,
+                    fbState?.document,
+                )
+                val trackerSignals = TrackerTasteMapper.extractExplicitSignals(
+                    trackerAnimeEntries,
+                    TrackerTasteMapper::canonicalAnimeKey,
+                )
+                val mergedExplicit = mergeTrackerExplicit(localExplicit, trackerSignals)
                 val legacyCompat = fbState?.document?.let { doc ->
                     val snap = doc.snapshot
                     if (snap != null) {
@@ -263,7 +297,24 @@ class TasteFusionPipeline(
                     inputFingerprint = YtieContentRef.sha256("$key:$generation").take(32),
                 )
                 val context = currentCoroutineContext()
-                val saved = tasteFusionRepository.saveProfile(profile, state) {
+                // Preserve engine-computed explicit state (e.g. rejection watermarks) while keeping
+                // imported tracker favorite/reaction overlays ephemeral in tf_explicit_preferences.
+                val hasTrackerOverlay = trackerSignals.favoriteKeys.isNotEmpty() ||
+                    trackerSignals.likes.isNotEmpty() ||
+                    trackerSignals.dislikes.isNotEmpty()
+                val persistedExplicit = if (hasTrackerOverlay) {
+                    profile.explicitPreferences.copy(
+                        favoriteAnimeKeys = localExplicit.favoriteAnimeKeys,
+                        explicitAnimeReactions = localExplicit.explicitAnimeReactions,
+                    )
+                } else {
+                    profile.explicitPreferences
+                }
+                val saved = tasteFusionRepository.saveProfile(
+                    profile = profile,
+                    processingState = state,
+                    persistedExplicitPreferences = persistedExplicit,
+                ) {
                     context.ensureActive()
                     resetEpoch.get() == epochAtStart &&
                         generation == tasteFusionRepository.inputGeneration &&
@@ -511,6 +562,85 @@ class TasteFusionPipeline(
             explicitAnimeReactions = reactions,
             notInterestedAnimeKeys = notInterested,
         )
+    }
+
+    private fun mergeTrackerExplicit(
+        local: ExplicitTastePreferences,
+        trackerSignals: TrackerExplicitSignals,
+    ): ExplicitTastePreferences {
+        if (trackerSignals.favoriteKeys.isEmpty() &&
+            trackerSignals.likes.isEmpty() &&
+            trackerSignals.dislikes.isEmpty()
+        ) {
+            return local
+        }
+        val favKeys = local.favoriteAnimeKeys.toMutableSet()
+        val reactions = local.explicitAnimeReactions.toMutableMap()
+
+        // Local Yakusoku reactions, favorites, and dismissals always win over tracker signals.
+        val localFavoriteKeys = local.favoriteAnimeKeys
+        val localReactionKeys = local.explicitAnimeReactions.keys
+        val localNotInterestedKeys = local.notInterestedAnimeKeys
+
+        for (key in trackerSignals.favoriteKeys) {
+            if (key !in localReactionKeys && key !in localNotInterestedKeys) {
+                favKeys.add(key)
+            }
+        }
+        for (key in trackerSignals.likes) {
+            if (key !in localReactionKeys && key !in localNotInterestedKeys) {
+                reactions[key] = "LIKE"
+            }
+        }
+        for (key in trackerSignals.dislikes) {
+            if (key !in localReactionKeys &&
+                key !in localNotInterestedKeys &&
+                key !in localFavoriteKeys &&
+                key !in reactions
+            ) {
+                reactions[key] = "DISLIKE"
+            }
+        }
+
+        return local.copy(
+            favoriteAnimeKeys = favKeys,
+            explicitAnimeReactions = reactions,
+        )
+    }
+
+    private fun mergeColdStartRecords(
+        local: List<ColdStartAnimeRecord>,
+        tracker: List<ColdStartAnimeRecord>,
+    ): List<ColdStartAnimeRecord> {
+        if (tracker.isEmpty()) return local
+        if (local.isEmpty()) return tracker
+        val byKey = LinkedHashMap<String, ColdStartAnimeRecord>(local.size + tracker.size)
+        for (record in local) {
+            byKey[record.canonicalAnimeKey] = record
+        }
+        for (record in tracker) {
+            val existing = byKey[record.canonicalAnimeKey]
+            if (existing == null) {
+                byKey[record.canonicalAnimeKey] = record
+            } else {
+                val mergedFav = existing.isFavorite || record.isFavorite
+                byKey[record.canonicalAnimeKey] = existing.copy(
+                    genres = (existing.genres + record.genres)
+                        .map { it.trim() }
+                        .filter { it.isNotBlank() }
+                        .distinctBy { it.lowercase() }
+                        .take(TrackerTasteMapper.MAX_COMBINED_GENRES),
+                    format = existing.format ?: record.format,
+                    isFavorite = mergedFav,
+                    isCompleted = existing.isCompleted || record.isCompleted,
+                    isDropped = if (existing.isFavorite) false else (existing.isDropped || record.isDropped),
+                    explicitRatingNormalized = existing.explicitRatingNormalized ?: record.explicitRatingNormalized,
+                    seenEpisodesCount = maxOf(existing.seenEpisodesCount, record.seenEpisodesCount),
+                    observedAtUtcMs = existing.observedAtUtcMs ?: record.observedAtUtcMs,
+                )
+            }
+        }
+        return byKey.values.toList()
     }
 
     private fun buildColdStartRecords(

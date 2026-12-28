@@ -13,6 +13,7 @@ interface TasteFusionRepository {
     suspend fun saveProfile(
         profile: TasteFusionProfile,
         processingState: TasteFusionProcessingState,
+        persistedExplicitPreferences: ExplicitTastePreferences = profile.explicitPreferences,
         stillCurrent: () -> Boolean,
     ): Boolean
 

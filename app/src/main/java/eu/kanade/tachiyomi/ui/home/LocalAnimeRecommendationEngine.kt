@@ -22,8 +22,12 @@ import eu.kanade.domain.feedback.Reaction
 import eu.kanade.domain.feedback.TasteSnapshot
 import eu.kanade.domain.feedback.tasteWeights
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteEntry
+import eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteMapper
+import eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteStatus
 import eu.kanade.tachiyomi.ui.search.AnimeSeriesGrouper
 import tachiyomi.domain.entries.anime.model.Anime
+import tachiyomi.domain.entries.anime.model.getAnilistId
 import tachiyomi.domain.history.anime.model.AnimeHistoryWithRelations
 import tachiyomi.domain.library.anime.LibraryAnime
 import kotlin.math.min
@@ -60,6 +64,8 @@ data class UserTasteProfile(
     val rewatchedGenres: Set<String> = emptySet(),
     val dismissedIds: Set<String> = emptySet(),
     val negativeAnimeIds: Set<Long> = emptySet(),
+    val excludedAnilistIds: Set<Long> = emptySet(),
+    val excludedMalIds: Set<Long> = emptySet(),
     val totalPositiveEngagement: Double = 0.0,
 ) {
     val isEmpty: Boolean
@@ -236,6 +242,7 @@ class LocalAnimeRecommendationEngine {
         dismissedIds: Set<String> = emptySet(),
         feedback: Collection<FeedbackRecord> = emptyList(),
         remoteModels: Collection<TasteSnapshot> = emptyList(),
+        trackerAnimeEntries: List<TrackerTasteEntry> = emptyList(),
     ): UserTasteProfile {
         val positiveGenreMap = mutableMapOf<String, Double>()
         val negativeGenreMap = mutableMapOf<String, Double>()
@@ -380,8 +387,113 @@ class LocalAnimeRecommendationEngine {
                 negativeGenreMap[key] = (negativeGenreMap[key] ?: 0.0) - weight
             }
         }
+
+        val trackerExclusion = TrackerTasteMapper.buildExclusionSet(trackerAnimeEntries)
+        completedTitles.addAll(trackerExclusion.normalizedTitles)
+
+        val trackerStudioWeights = mutableMapOf<String, Double>()
+        if (trackerAnimeEntries.isNotEmpty()) {
+            val localAnilistIds = library.mapNotNull {
+                runCatching { it.anime.getAnilistId()?.toLong() }.getOrNull()
+            }.toSet()
+            val localNegativeTitles = library.filter { it.anime.id in negativeAnimeIds }
+                .map { normalizeTitle(it.anime.title) }
+                .toSet()
+            val calibratedTracker = TrackerTasteMapper.calibrateScores(
+                trackerAnimeEntries,
+                TrackerTasteMapper::canonicalAnimeKey,
+            )
+
+            for (entry in trackerAnimeEntries) {
+                val key = TrackerTasteMapper.canonicalAnimeKey(entry)
+                val calibrated = calibratedTracker[key]
+                if (entry.status == TrackerTasteStatus.PLANNING && calibrated == null) continue
+
+                val normTitle = normalizeTitle(entry.title)
+                val inLocalLibrary = normTitle in libraryTitles ||
+                    (entry.anilistId != null && entry.anilistId in localAnilistIds)
+                if (inLocalLibrary || normTitle in localNegativeTitles) continue
+
+                val isNegative = entry.status == TrackerTasteStatus.DROPPED ||
+                    (calibrated != null && calibrated <= TrackerTasteMapper.DISLIKE_SCORE_THRESHOLD)
+                val genres = (entry.genres + entry.tags)
+                    .map { normalizeGenre(it) }
+                    .filter { it.isNotBlank() }
+                    .distinct()
+                val studios = entry.studiosOrAuthors
+                    .map { normalizeGenre(it) }
+                    .filter { it.isNotBlank() }
+                    .distinct()
+
+                if (isNegative) {
+                    val negWeight = if (calibrated != null) (1.0 - calibrated) * 4.0 else 3.0
+                    genres.forEach { genre ->
+                        negativeGenreMap[genre] = (negativeGenreMap[genre] ?: 0.0) + negWeight
+                    }
+                    studios.forEach { studio ->
+                        trackerStudioWeights[studio] = (trackerStudioWeights[studio] ?: 0.0) - negWeight
+                    }
+                    continue
+                }
+
+                var entryWeight = when (entry.status) {
+                    TrackerTasteStatus.COMPLETED -> 2.5
+                    TrackerTasteStatus.REPEATING -> 4.0
+                    TrackerTasteStatus.CURRENT -> 1.5
+                    TrackerTasteStatus.PAUSED -> 0.5
+                    TrackerTasteStatus.PLANNING, TrackerTasteStatus.DROPPED -> 0.0
+                }
+                if (calibrated != null) {
+                    entryWeight += when {
+                        calibrated >= TrackerTasteMapper.LIKE_SCORE_THRESHOLD -> 3.0
+                        calibrated >= 0.55 -> 1.5
+                        else -> 0.0
+                    }
+                }
+                if (entryWeight <= 0.0) continue
+
+                val cappedWeight = min(entryWeight, MAX_ANIME_GENRE_CONTRIBUTION)
+                totalPositiveEngagement += cappedWeight
+
+                if (entry.status == TrackerTasteStatus.COMPLETED || entry.status == TrackerTasteStatus.REPEATING) {
+                    completedGenres.addAll(genres)
+                }
+                if (entry.status == TrackerTasteStatus.REPEATING ||
+                    (calibrated != null && calibrated >= TrackerTasteMapper.FAVORITE_SCORE_THRESHOLD)
+                ) {
+                    favoritedGenres.addAll(genres)
+                }
+                entry.format?.trim()?.takeIf { it.isNotBlank() }?.lowercase()?.let { fmt ->
+                    formatCounts[fmt] = (formatCounts[fmt] ?: 0.0) + 1.0
+                }
+
+                val franchiseRoot = extractFranchiseRoot(entry.title)
+                for (genre in genres) {
+                    val franchiseKey = franchiseRoot to genre
+                    val currentFranchiseWeight = franchiseGenreCounts[franchiseKey] ?: 0.0
+                    val allowed = (MAX_FRANCHISE_GENRE_CONTRIBUTION - currentFranchiseWeight).coerceAtLeast(0.0)
+                    val contribution = min(cappedWeight, allowed)
+                    if (contribution > 0.0) {
+                        positiveGenreMap[genre] = (positiveGenreMap[genre] ?: 0.0) + contribution
+                        franchiseGenreCounts[franchiseKey] = currentFranchiseWeight + contribution
+                    }
+                }
+                studios.forEach { studio ->
+                    trackerStudioWeights[studio] = (trackerStudioWeights[studio] ?: 0.0) + cappedWeight
+                }
+            }
+        }
+
+        val mergedExplicitFeatures = if (trackerStudioWeights.isEmpty()) {
+            explicit
+        } else {
+            val existingStudios = explicit["studios"].orEmpty()
+            val mergedStudios = trackerStudioWeights + existingStudios
+            explicit + ("studios" to mergedStudios)
+        }
+
         return UserTasteProfile(
-            explicitFeatures = explicit,
+            explicitFeatures = mergedExplicitFeatures,
             dislikedKeys = animeFeedback.filter {
                 it.target.episodeKey == null && it.reaction == Reaction.DISLIKE
             }.map { it.target.animeKey }.toSet(),
@@ -397,6 +509,8 @@ class LocalAnimeRecommendationEngine {
             rewatchedGenres = rewatchedGenres,
             dismissedIds = dismissedIds,
             negativeAnimeIds = negativeAnimeIds,
+            excludedAnilistIds = trackerExclusion.anilistIds,
+            excludedMalIds = trackerExclusion.malIds,
             totalPositiveEngagement = totalPositiveEngagement,
         )
     }
@@ -708,6 +822,7 @@ class LocalAnimeRecommendationEngine {
         referenceYear: Int = REFERENCE_YEAR,
         feedback: Collection<FeedbackRecord> = emptyList(),
         remoteModels: Collection<TasteSnapshot> = emptyList(),
+        trackerAnimeEntries: List<TrackerTasteEntry> = emptyList(),
     ): RecommendationResult {
         if (candidates.isEmpty() && fallbackPool.isEmpty()) {
             return RecommendationResult(
@@ -726,6 +841,7 @@ class LocalAnimeRecommendationEngine {
             dismissedIds = dismissedAnimeIds,
             feedback = feedback,
             remoteModels = remoteModels,
+            trackerAnimeEntries = trackerAnimeEntries,
         )
 
         // 2. Candidate Deduplication & Eligibility Filtering
@@ -752,10 +868,14 @@ class LocalAnimeRecommendationEngine {
                 return@filter false
             }
 
-            // Exclude completed items per app semantics
+            // Exclude completed/tracker-excluded items per app semantics
+            val itemAnilistId = (item.anilistId ?: item.id.removePrefix("anilist_").toIntOrNull())?.toLong()
             if (excludeCompleted) {
                 if (profile.completedTitles.contains(normTitle)) return@filter false
                 if (localId != null && profile.completedAnimeIds.contains(localId)) return@filter false
+                if (itemAnilistId != null && itemAnilistId > 0L && itemAnilistId in profile.excludedAnilistIds) {
+                    return@filter false
+                }
             }
 
             // Exclude library items for discovery rail if requested

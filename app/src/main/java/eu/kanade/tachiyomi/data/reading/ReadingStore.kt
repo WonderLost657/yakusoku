@@ -9,6 +9,8 @@ import eu.kanade.domain.feedback.tasteWeights
 import eu.kanade.tachiyomi.data.profile.LocalProfileStore
 import eu.kanade.tachiyomi.data.tasterank.TasteRankRecommendationCache
 import eu.kanade.tachiyomi.data.ytie.YtiePreferences
+import eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteMapper
+import eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteSnapshotStore
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -48,6 +50,7 @@ class ReadingStore(
     private val incognito: eu.kanade.domain.source.manga.interactor.GetMangaIncognitoState,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val feedbackRepositoryProvider: () -> FeedbackRepository? = { null },
+    private val trackerTasteSnapshotStore: TrackerTasteSnapshotStore? = null,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
     private val mutex = Mutex()
@@ -273,6 +276,37 @@ class ReadingStore(
             if (!active()) {
                 baseProfile
             } else {
+                val trackerMangaEntries = if (prefs.useTrackerTaste().get()) {
+                    withContext(ioDispatcher) { trackerTasteSnapshotStore?.load() }?.mangaEntries.orEmpty()
+                } else {
+                    emptyList()
+                }
+                val withTracker = if (trackerMangaEntries.isNotEmpty()) {
+                    val trackerSignals = TrackerTasteMapper.extractExplicitSignals(
+                        trackerMangaEntries,
+                        TrackerTasteMapper::canonicalMangaKey,
+                    )
+                    val emptyLedger = tachiyomi.domain.behavioursense.service.BehaviourSenseEngine().let {
+                        it.assembleLedger(emptyList(), emptyList(), it.computeBaseline(emptyList(), now), now)
+                    }
+                    val trackerProfile = tachiyomi.domain.tastefusion.service.TasteFusionEngine().buildProfile(
+                        tachiyomi.domain.tastefusion.service.TasteFusionInput(
+                            ledger = emptyLedger,
+                            explicitPreferences = tachiyomi.domain.tastefusion.model.ExplicitTastePreferences(
+                                favoriteAnimeKeys = trackerSignals.favoriteKeys,
+                                explicitAnimeReactions = buildMap {
+                                    trackerSignals.likes.forEach { put(it, "LIKE") }
+                                    trackerSignals.dislikes.forEach { if (it !in this) put(it, "DISLIKE") }
+                                },
+                            ),
+                            coldStartAnime = TrackerTasteMapper.toMangaColdStartRecords(trackerMangaEntries),
+                            nowUtcMs = now,
+                        ),
+                    )
+                    baseProfile.withTrackerTaste(trackerProfile)
+                } else {
+                    baseProfile
+                }
                 val mangaFeedback = feedbackRepositoryProvider()
                     ?.state
                     ?.value
@@ -281,7 +315,7 @@ class ReadingStore(
                     ?.values
                     ?.filter { it.target.isManga && it.reaction != Reaction.NEUTRAL && it.target.isValid() }
                     .orEmpty()
-                baseProfile.withMangaFeedback(mangaFeedback)
+                withTracker.withMangaFeedback(mangaFeedback)
             }
         }
         if (!prefs.transfer().get()) return@withContext MediaTaste(animeTarget ?: reading)
@@ -308,6 +342,43 @@ private data class ReadingExport(
     val observations: List<ReadingObservation>,
     val choices: Map<TasteScope, Map<String, String>>,
 )
+
+internal fun TasteFusionProfile.withTrackerTaste(tracker: TasteFusionProfile): TasteFusionProfile {
+    val direct = explicitPreferences
+    val mergedFeatures = tracker.featurePreferences.filterKeys { id ->
+        id !in featurePreferences &&
+            id !in direct.rejectedInferredFeatures &&
+            direct.polarityForFeature(id) == null
+    } +
+        featurePreferences
+
+    val localFavorites = direct.favoriteAnimeKeys
+    val localNotInterested = direct.notInterestedAnimeKeys
+    val localReactions = direct.explicitAnimeReactions
+    val favoriteKeys = localFavorites.toMutableSet()
+    val reactions = localReactions.toMutableMap()
+
+    tracker.explicitPreferences.favoriteAnimeKeys.forEach { key ->
+        if (key !in localReactions && key !in localNotInterested) {
+            favoriteKeys += key
+        }
+    }
+    tracker.explicitPreferences.explicitAnimeReactions.forEach { (key, reaction) ->
+        if (key !in localReactions && key !in localNotInterested) {
+            if (reaction != "DISLIKE" || key !in localFavorites) {
+                reactions[key] = reaction
+            }
+        }
+    }
+
+    return copy(
+        featurePreferences = mergedFeatures,
+        explicitPreferences = direct.copy(
+            favoriteAnimeKeys = favoriteKeys,
+            explicitAnimeReactions = reactions,
+        ),
+    )
+}
 
 internal fun TasteFusionProfile.withMangaFeedback(records: Collection<FeedbackRecord>): TasteFusionProfile {
     if (records.isEmpty()) return this

@@ -91,6 +91,7 @@ class AppModule(
                 get(),
                 feedbackRepositoryProvider =
                 { runCatching { get<eu.kanade.domain.feedback.FeedbackRepository>() }.getOrNull() },
+                trackerTasteSnapshotStore = get(),
             )
         }
 
@@ -453,6 +454,7 @@ class AppModule(
                             .invalidateAll()
                     }
                 },
+                trackerTasteSnapshotStore = get(),
             )
         }
         addSingletonFactory { eu.kanade.tachiyomi.data.tasterank.TasteRankRecommendationCache() }
@@ -471,6 +473,7 @@ class AppModule(
                 sourcePreferences = get(),
                 feedbackRepository = get(),
                 cache = get(),
+                trackerTasteSnapshotStore = get(),
             ).also { coordinator ->
                 runCatching {
                     get<eu.kanade.tachiyomi.data.tasterank.TasteRankModelStore>().load()

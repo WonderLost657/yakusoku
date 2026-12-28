@@ -39,6 +39,7 @@ class TasteFusionRepositoryImpl(
     override suspend fun saveProfile(
         profile: TasteFusionProfile,
         processingState: TasteFusionProcessingState,
+        persistedExplicitPreferences: ExplicitTastePreferences,
         stillCurrent: () -> Boolean,
     ): Boolean {
         return handler.await(inTransaction = true) {
@@ -124,8 +125,8 @@ class TasteFusionRepositoryImpl(
 
             q.upsertExplicitPreferences(
                 profileId = profile.profileId,
-                updatedAtUtc = profile.explicitPreferences.updatedAtUtcMs,
-                explicitJson = json.encodeToString(profile.explicitPreferences),
+                updatedAtUtc = persistedExplicitPreferences.updatedAtUtcMs,
+                explicitJson = json.encodeToString(persistedExplicitPreferences),
             )
 
             q.upsertProcessingState(

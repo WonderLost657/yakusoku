@@ -10,6 +10,11 @@ import eu.kanade.domain.recommendation.service.RecommendationPreferences
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.data.ytie.YtiePreferences
+import eu.kanade.tachiyomi.data.ytie.tracker.TrackerExclusionSet
+import eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteEntry
+import eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteMapper
+import eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteSnapshotStore
+import eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteStatus
 import eu.kanade.tachiyomi.ui.home.HomeMediaItem
 import eu.kanade.tachiyomi.ui.home.LocalAnimeRecommendationEngine
 import eu.kanade.tachiyomi.ui.home.RecommendationResult
@@ -89,6 +94,7 @@ class TasteRankCoordinator(
     private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val nowUtcMs: () -> Long = System::currentTimeMillis,
     private val readingStore: (() -> eu.kanade.tachiyomi.data.reading.ReadingStore)? = null,
+    private val trackerTasteSnapshotStore: TrackerTasteSnapshotStore? = null,
 ) {
 
     @Volatile
@@ -154,6 +160,25 @@ class TasteRankCoordinator(
         }
 
         val engineMode = currentEngineMode()
+        val useTrackerTaste = runCatching { ytiePreferences?.useTrackerTaste()?.get() }.getOrNull() ?: false
+        val trackerSnapshot = if (useTrackerTaste) {
+            runCatching { trackerTasteSnapshotStore?.load() }.getOrNull()
+        } else {
+            null
+        }
+        val trackerAnimeEntries = trackerSnapshot?.animeEntries.orEmpty()
+        val trackerSyncedAt = if (useTrackerTaste) trackerSnapshot?.syncedAtUtcMs ?: 0L else -1L
+        val trackerExclusion = TrackerTasteMapper.buildExclusionSet(trackerAnimeEntries)
+        val trackerDroppedAnilistIds = trackerAnimeEntries
+            .filter { it.status == TrackerTasteStatus.DROPPED }
+            .mapNotNull { it.anilistId?.takeIf { id -> id > 0L } }
+            .toSet()
+        val trackerDroppedTitles = trackerAnimeEntries
+            .filter { it.status == TrackerTasteStatus.DROPPED }
+            .map { TrackerTasteMapper.normalizeTitle(it.title) }
+            .filter { it.isNotEmpty() }
+            .toSet()
+
         if (engineMode == TasteRankEngineMode.ORIGINAL_LEGACY) {
             val legacy = legacyEngine.computeRecommendations(
                 candidates = candidates,
@@ -169,6 +194,7 @@ class TasteRankCoordinator(
                 limit = limit,
                 feedback = feedback,
                 remoteModels = remoteModels,
+                trackerAnimeEntries = trackerAnimeEntries,
             )
             return@withContext CoordinatedRecommendationOutput(
                 result = legacy,
@@ -201,6 +227,7 @@ class TasteRankCoordinator(
                 dismissedAnimeIds = dismissedAnimeIds,
                 feedback = feedback,
                 remoteModels = remoteModels,
+                trackerAnimeEntries = trackerAnimeEntries,
             )
 
             val effectiveProfile = if (ytiePreferences?.transfer()?.get() == true) {
@@ -265,6 +292,7 @@ class TasteRankCoordinator(
                 ytieRecordingEnabled = recordingEnabled,
                 invalidationEpoch = cache.currentEpoch(),
                 recentShownCountsHash = recentShownCounts.hashCode(),
+                trackerSyncedAtUtcMs = trackerSyncedAt,
             )
 
             if (!forceRefresh) {
@@ -307,6 +335,9 @@ class TasteRankCoordinator(
                     dismissedAnimeIds = dismissedAnimeIds,
                     likedFeedbackKeys = likedFeedbackKeys,
                     dislikedFeedbackKeys = dislikedFeedbackKeys,
+                    trackerExclusion = trackerExclusion,
+                    trackerDroppedAnilistIds = trackerDroppedAnilistIds,
+                    trackerDroppedTitles = trackerDroppedTitles,
                     nowMs = now,
                 )
             }
@@ -368,6 +399,7 @@ class TasteRankCoordinator(
                     limit = limit,
                     feedback = feedback,
                     remoteModels = remoteModels,
+                    trackerAnimeEntries = trackerAnimeEntries,
                 )
                 val k = minOf(5, rankedItems.size, legacyShadow.items.size).coerceAtLeast(1)
                 val aSet = rankedItems.take(k).map { it.id }.toSet()
@@ -416,6 +448,7 @@ class TasteRankCoordinator(
                 limit = limit,
                 feedback = feedback,
                 remoteModels = remoteModels,
+                trackerAnimeEntries = trackerAnimeEntries,
             )
             CoordinatedRecommendationOutput(
                 result = fallback,
@@ -463,6 +496,7 @@ class TasteRankCoordinator(
         dismissedAnimeIds: Set<String>,
         feedback: Collection<FeedbackRecord>,
         remoteModels: Collection<TasteSnapshot>,
+        trackerAnimeEntries: List<TrackerTasteEntry> = emptyList(),
     ): TasteFusionProfile {
         val mergedExplicit = mergeExplicit(storedExplicit, library, userRatings, dismissedAnimeIds, feedback)
         if (storedProfile != null && !storedProfile.isColdStart && storedProfile.featurePreferences.isNotEmpty()) {
@@ -471,7 +505,7 @@ class TasteRankCoordinator(
 
         // Synthesize lightweight TasteFusionProfile from cold-start library/feedback/legacy signals
         // when TasteFusion worker has not yet run or YTIE recording is off
-        val coldRecords = library.mapNotNull { lib ->
+        val localColdRecords = library.mapNotNull { lib ->
             val anime = lib.anime
             val key = YtieContentRef.animeKey(anime.getAnilistId(), anime.source, anime.url, anime.id)
                 ?: return@mapNotNull null
@@ -488,6 +522,10 @@ class TasteRankCoordinator(
                 observedAtUtcMs = null,
             )
         }
+        val localKeys = localColdRecords.mapTo(HashSet()) { it.canonicalAnimeKey }
+        val coldRecords = localColdRecords +
+            TrackerTasteMapper.toAnimeColdStartRecords(trackerAnimeEntries)
+                .filterNot { it.canonicalAnimeKey in localKeys }
 
         // Convert legacy positive/negative genres from history + remote models if no YTIE evidence exists
         val legacyPos = mutableMapOf<String, Double>()
@@ -612,6 +650,9 @@ class TasteRankCoordinator(
         dismissedAnimeIds: Set<String>,
         likedFeedbackKeys: Set<String>,
         dislikedFeedbackKeys: Set<String>,
+        trackerExclusion: TrackerExclusionSet = TrackerExclusionSet(),
+        trackerDroppedAnilistIds: Set<Long> = emptySet(),
+        trackerDroppedTitles: Set<String> = emptySet(),
         nowMs: Long,
     ): TasteRankCandidateInput {
         val anilistId = item.anilistId
@@ -625,19 +666,36 @@ class TasteRankCoordinator(
         val hc = csProfile?.let { HierarchicalAnimeContent(anime = it) }
 
         val normTitle = legacyEngine.normalizeTitle(item.title)
+        val trackerNormTitle = TrackerTasteMapper.normalizeTitle(item.title)
+        val trackerExcluded = (
+            anilistId != null &&
+                anilistId > 0 &&
+                anilistId.toLong() in trackerExclusion.anilistIds
+            ) ||
+            (trackerNormTitle.isNotEmpty() && trackerNormTitle in trackerExclusion.normalizedTitles)
+        val trackerDropped = (
+            anilistId != null &&
+                anilistId > 0 &&
+                anilistId.toLong() in trackerDroppedAnilistIds
+            ) ||
+            (trackerNormTitle.isNotEmpty() && trackerNormTitle in trackerDroppedTitles)
         val libMatch = item.localAnimeId?.let { libById[it] } ?: libByNormTitle[normTitle]
         val localId = item.localAnimeId ?: libMatch?.anime?.id
-        val isCompleted = libMatch != null &&
+        val isCompleted = trackerExcluded ||
             (
-                (libMatch.totalCount > 0 && libMatch.seenCount >= libMatch.totalCount) ||
+                libMatch != null &&
                     (
-                        libMatch.anime.status == SAnime.COMPLETED.toLong() &&
-                            libMatch.seenCount > 0 &&
-                            libMatch.seenCount >= libMatch.totalCount
+                        (libMatch.totalCount > 0 && libMatch.seenCount >= libMatch.totalCount) ||
+                            (
+                                libMatch.anime.status == SAnime.COMPLETED.toLong() &&
+                                    libMatch.seenCount > 0 &&
+                                    libMatch.seenCount >= libMatch.totalCount
+                                )
                         )
                 )
         val isPlanned = libMatch != null && libMatch.seenCount == 0L
         val watchStatus = when {
+            trackerDropped -> CandidateWatchStatus.DROPPED
             isCompleted -> CandidateWatchStatus.COMPLETED
             isPlanned -> CandidateWatchStatus.IN_LIBRARY_PLANNED
             libMatch != null && libMatch.seenCount > 0 -> CandidateWatchStatus.WATCHING
@@ -645,7 +703,8 @@ class TasteRankCoordinator(
         }
 
         val fbKey = FeedbackTarget.anime(item)?.animeKey
-        val dismissed = (fbKey !in likedFeedbackKeys && legacyEngine.isItemDismissed(item, dismissedAnimeIds)) ||
+        val dismissed = trackerDropped ||
+            (fbKey !in likedFeedbackKeys && legacyEngine.isItemDismissed(item, dismissedAnimeIds)) ||
             (fbKey != null && fbKey in dislikedFeedbackKeys) ||
             (localId != null && (userRatings[localId]?.let { it <= 4.0 } == true))
 
