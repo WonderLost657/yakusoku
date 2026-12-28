@@ -422,4 +422,45 @@ class ScheduleScreenModelTest {
         val normalDurationHours = (normalEnd - normalStart + 1) / 3600
         assertEquals(24, normalDurationHours)
     }
+
+    @Test
+    fun `scheduleCache enforces 21-entry LRU cap and retains recently accessed dates`() = runTest {
+        coEvery { mockMetadataService.getAiringSchedule(any(), any(), any(), any()) } returns emptyList()
+
+        val screenModel = createScreenModel()
+        advanceUntilIdle()
+
+        val day0 = screenModel.state.value.selectedDate
+        // Fill cache to capacity (day0 already loaded + 20 more = 21)
+        for (i in 1..20) {
+            screenModel.selectDate(day0.plusDays(i.toLong()))
+            advanceUntilIdle()
+        }
+        assertEquals(21, screenModel.scheduleCache.size)
+
+        // Touch day0 so it becomes most-recently-used; day1 is now least-recently-used
+        screenModel.selectDate(day0)
+        advanceUntilIdle()
+
+        // Adding day21 must evict day1 while retaining day0
+        val day1 = day0.plusDays(1)
+        val day21 = day0.plusDays(21)
+        screenModel.selectDate(day21)
+        advanceUntilIdle()
+
+        assertEquals(21, screenModel.scheduleCache.size)
+        assertTrue(screenModel.scheduleCache.containsKey(day0))
+        assertFalse(screenModel.scheduleCache.containsKey(day1))
+        assertTrue(screenModel.scheduleCache.containsKey(day21))
+
+        // Add 3 more dates and confirm cap holds at 21 and day0 remains retained
+        for (i in 22..24) {
+            screenModel.selectDate(day0.plusDays(i.toLong()))
+            advanceUntilIdle()
+        }
+        assertEquals(21, screenModel.scheduleCache.size)
+        assertTrue(screenModel.scheduleCache.containsKey(day0))
+        assertFalse(screenModel.scheduleCache.containsKey(day0.plusDays(4)))
+        assertTrue(screenModel.scheduleCache.containsKey(day0.plusDays(24)))
+    }
 }

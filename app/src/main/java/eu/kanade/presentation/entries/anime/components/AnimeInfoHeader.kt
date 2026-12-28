@@ -86,6 +86,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import coil3.size.Precision
 import eu.kanade.domain.entries.anime.model.hasCustomBackground
 import eu.kanade.domain.entries.anime.model.hasCustomCover
 import eu.kanade.presentation.components.DropdownMenu
@@ -148,6 +149,7 @@ fun AnimeInfoBox(
             ImageRequest.Builder(context)
                 .data(data)
                 .useBackground(true)
+                .precision(Precision.INEXACT)
                 .crossfade(false)
                 .build()
         }

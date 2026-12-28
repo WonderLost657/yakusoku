@@ -20,6 +20,12 @@ class TrackerTasteSnapshotStore(
     private val snapshotFile: File get() = File(dir, FILE_NAME)
     private val tempFile: File get() = File(dir, "$FILE_NAME.tmp")
 
+    private var cachedLoaded: Boolean = false
+    private var cachedExists: Boolean = false
+    private var cachedSnapshot: TrackerTasteSnapshot? = null
+    private var cachedLastModified: Long = 0L
+    private var cachedLength: Long = 0L
+
     fun save(snapshot: TrackerTasteSnapshot): Boolean = synchronized(lock) {
         val encoded = runCatching { json.encodeToString(snapshot) }.getOrElse { return false }
         return runCatching {
@@ -35,23 +41,77 @@ class TrackerTasteSnapshotStore(
                 tmp.copyTo(target, overwrite = true)
                 deleteQuietly(tmp)
             }
+            val exists = target.exists()
+            updateCacheLocked(
+                exists = exists,
+                lastModified = if (exists) target.lastModified() else 0L,
+                length = if (exists) target.length() else 0L,
+                snapshot = snapshot,
+            )
             true
         }.getOrElse {
             deleteQuietly(tempFile)
+            invalidateMemoryCacheLocked()
             false
         }
     }
 
     fun load(): TrackerTasteSnapshot? = synchronized(lock) {
         val file = snapshotFile
-        if (!file.exists()) return null
+        val exists = file.exists()
+        val lastModified = if (exists) file.lastModified() else 0L
+        val length = if (exists) file.length() else 0L
+        if (cachedLoaded &&
+            cachedExists == exists &&
+            cachedLastModified == lastModified &&
+            cachedLength == length
+        ) {
+            return cachedSnapshot
+        }
+        if (!exists) {
+            updateCacheLocked(exists = false, lastModified = 0L, length = 0L, snapshot = null)
+            return null
+        }
         val raw = runCatching { file.readText(Charsets.UTF_8) }.getOrElse { return null }
-        return runCatching { json.decodeFromString<TrackerTasteSnapshot>(raw) }.getOrNull()
+        val decoded = runCatching { json.decodeFromString<TrackerTasteSnapshot>(raw) }.getOrNull()
+        updateCacheLocked(
+            exists = true,
+            lastModified = lastModified,
+            length = length,
+            snapshot = decoded,
+        )
+        return decoded
     }
 
     fun clear() = synchronized(lock) {
         deleteQuietly(tempFile)
         deleteQuietly(snapshotFile)
+        updateCacheLocked(exists = false, lastModified = 0L, length = 0L, snapshot = null)
+    }
+
+    fun invalidateMemoryCache() = synchronized(lock) {
+        invalidateMemoryCacheLocked()
+    }
+
+    private fun updateCacheLocked(
+        exists: Boolean,
+        lastModified: Long,
+        length: Long,
+        snapshot: TrackerTasteSnapshot?,
+    ) {
+        cachedLoaded = true
+        cachedExists = exists
+        cachedLastModified = lastModified
+        cachedLength = length
+        cachedSnapshot = snapshot
+    }
+
+    private fun invalidateMemoryCacheLocked() {
+        cachedLoaded = false
+        cachedExists = false
+        cachedLastModified = 0L
+        cachedLength = 0L
+        cachedSnapshot = null
     }
 
     fun removeTracker(trackerId: Long): TrackerTasteSnapshot? = synchronized(lock) {

@@ -94,14 +94,27 @@ internal fun formatVersionTransition(currentVersion: String, targetVersion: Stri
     }
 }
 
+@Volatile
+private var cachedReleaseDateFormat: Triple<Locale, ZoneId, DateTimeFormatter>? = null
+
+private fun releaseDateFormatter(): DateTimeFormatter {
+    val locale = Locale.getDefault()
+    val zone = ZoneId.systemDefault()
+    val cached = cachedReleaseDateFormat
+    if (cached != null && cached.first == locale && cached.second == zone) {
+        return cached.third
+    }
+    return DateTimeFormatter.ofPattern("MMM d, yyyy", locale)
+        .withZone(zone)
+        .also { cachedReleaseDateFormat = Triple(locale, zone, it) }
+}
+
 internal fun formatReleaseDate(isoTimestamp: String?): String? {
     val raw = isoTimestamp?.trim().orEmpty()
     if (raw.isEmpty()) return null
     return runCatching {
         val instant = Instant.parse(raw)
-        val formatter = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault())
-            .withZone(ZoneId.systemDefault())
-        "Released ${formatter.format(instant)}"
+        "Released ${releaseDateFormatter().format(instant)}"
     }.getOrNull()
 }
 

@@ -116,7 +116,13 @@ fun ScheduleDayTabs(
     modifier: Modifier = Modifier,
     today: LocalDate = LocalDate.now(ZoneId.systemDefault()),
 ) {
-    val displayedDays = remember(days, selectedDate, today) {
+    val locale = Locale.getDefault()
+    val dayOfWeekFormatter = remember(locale) { DateTimeFormatter.ofPattern("EEE", locale) }
+    val sublabelFormatter = remember(locale) { DateTimeFormatter.ofPattern("MMM d", locale) }
+    val fullDateFormatter = remember(locale) {
+        DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.FULL).withLocale(locale)
+    }
+    val displayedDays = remember(days, selectedDate, today, dayOfWeekFormatter, sublabelFormatter) {
         if (days.isEmpty() || days.any { it.date == selectedDate }) {
             days
         } else {
@@ -125,9 +131,9 @@ fun ScheduleDayTabs(
                 label = when (selectedDate) {
                     today -> "Today"
                     today.plusDays(1) -> "Tmrw"
-                    else -> selectedDate.format(DateTimeFormatter.ofPattern("EEE", Locale.getDefault()))
+                    else -> selectedDate.format(dayOfWeekFormatter)
                 },
-                sublabel = selectedDate.format(DateTimeFormatter.ofPattern("MMM d", Locale.getDefault())),
+                sublabel = selectedDate.format(sublabelFormatter),
                 startEpoch = 0,
                 endEpoch = 0,
             )
@@ -172,8 +178,7 @@ fun ScheduleDayTabs(
                     )
                     .selectable(selected = isSelected, role = Role.Tab, onClick = { onSelectDate(day.date) })
                     .semantics {
-                        contentDescription =
-                            day.date.format(DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.FULL))
+                        contentDescription = day.date.format(fullDateFormatter)
                         if (isToday) stateDescription = "Today"
                     }
                     .padding(vertical = 6.dp),
@@ -209,6 +214,10 @@ fun ScheduleDateHeading(
     zoneId: ZoneId,
     trailing: (@Composable () -> Unit)? = null,
 ) {
+    val locale = Locale.getDefault()
+    val fullDateFormatter = remember(locale) {
+        DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.FULL).withLocale(locale)
+    }
     Row(
         modifier = Modifier.fillMaxWidth().padding(
             horizontal = CinematicTokens.ScreenPaddingHorizontal,
@@ -222,13 +231,13 @@ fun ScheduleDateHeading(
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Text(
-                date.format(DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.FULL)),
+                date.format(fullDateFormatter),
                 style = CinematicTokens.AnimeTitleMediumStyle.copy(color = CinematicTokens.TextPrimary),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                zoneId.getDisplayName(java.time.format.TextStyle.FULL, Locale.getDefault()),
+                zoneId.getDisplayName(java.time.format.TextStyle.FULL, locale),
                 style = CinematicTokens.BodySmallStyle,
                 color = CinematicTokens.TextSecondary,
                 maxLines = 1,

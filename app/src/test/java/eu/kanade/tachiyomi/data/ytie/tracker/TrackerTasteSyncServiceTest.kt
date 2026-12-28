@@ -30,7 +30,9 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -666,5 +668,74 @@ class TrackerTasteSyncServiceTest {
         assertEquals(2, refreshCount)
         assertNull(snapshotStore.load())
         assertEquals(0L, prefs.lastTrackerTasteSyncUtcMs().get())
+    }
+
+    @Test
+    fun `snapshot store caches in memory stays coherent on writes and invalidates on external change or trim`() {
+        val snapshot = TrackerTasteSnapshot(
+            syncedAtUtcMs = 1_700_000_000_000L,
+            connectedTrackerIds = listOf(1L, 2L),
+            animeEntries = listOf(
+                TrackerTasteEntry(
+                    trackerId = 1L,
+                    trackerName = "MyAnimeList",
+                    mediaType = TrackerMediaType.ANIME,
+                    remoteId = 10L,
+                    malId = 10L,
+                    title = "MAL Entry",
+                    status = TrackerTasteStatus.COMPLETED,
+                    normalizedScore = 80.0,
+                ),
+                TrackerTasteEntry(
+                    trackerId = 2L,
+                    trackerName = "AniList",
+                    mediaType = TrackerMediaType.ANIME,
+                    remoteId = 20L,
+                    anilistId = 20L,
+                    title = "AL Entry",
+                    status = TrackerTasteStatus.CURRENT,
+                    normalizedScore = 85.0,
+                ),
+            ),
+            mangaEntries = emptyList(),
+        )
+
+        // save() populates memory cache; repeated load() calls return exact same instance
+        assertTrue(snapshotStore.save(snapshot))
+        val firstLoad = snapshotStore.load()
+        val secondLoad = snapshotStore.load()
+        assertSame(snapshot, firstLoad)
+        assertSame(firstLoad, secondLoad)
+
+        // invalidateMemoryCache() forces reload from disk (new instance, equal content)
+        snapshotStore.invalidateMemoryCache()
+        val reloaded = snapshotStore.load()
+        assertEquals(snapshot, reloaded)
+        assertNotSame(firstLoad, reloaded)
+        assertSame(reloaded, snapshotStore.load())
+
+        // removeTracker() updates cache atomically
+        val afterRemove = snapshotStore.removeTracker(2L)
+        assertNotNull(afterRemove)
+        assertSame(afterRemove, snapshotStore.load())
+        assertEquals(listOf(1L), afterRemove!!.connectedTrackerIds)
+
+        // External file modification invalidates cache
+        val file = File(tempDir, "ytie/tracker_taste_snapshot.json")
+        val prevModified = file.lastModified()
+        val externalSnapshot = afterRemove.copy(syncedAtUtcMs = 1_700_000_999_999L, mangaEntries = emptyList())
+        val encoded = kotlinx.serialization.json.Json.encodeToString(
+            TrackerTasteSnapshot.serializer(),
+            externalSnapshot,
+        )
+        file.writeText(encoded, Charsets.UTF_8)
+        file.setLastModified(prevModified + 2_000L)
+        val afterExternalWrite = snapshotStore.load()
+        assertEquals(externalSnapshot, afterExternalWrite)
+        assertNotSame(afterRemove, afterExternalWrite)
+
+        // clear() updates cache so subsequent load() returns null immediately
+        snapshotStore.clear()
+        assertNull(snapshotStore.load())
     }
 }

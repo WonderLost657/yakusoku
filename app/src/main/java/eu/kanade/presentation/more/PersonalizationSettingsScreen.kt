@@ -2483,11 +2483,24 @@ private fun signed(value: Float): String {
 
 private fun decimal(value: Float): String = ((value * 10).roundToInt() / 10f).toString()
 
+@Volatile
+private var cachedTimestampFormat: Triple<Locale, ZoneId, DateTimeFormatter>? = null
+
+private fun timestampFormatter(): DateTimeFormatter {
+    val locale = Locale.getDefault()
+    val zone = ZoneId.systemDefault()
+    val cached = cachedTimestampFormat
+    if (cached != null && cached.first == locale && cached.second == zone) {
+        return cached.third
+    }
+    return DateTimeFormatter.ofPattern("MMM d, yyyy", locale)
+        .withZone(zone)
+        .also { cachedTimestampFormat = Triple(locale, zone, it) }
+}
+
 private fun formatTimestamp(utcMs: Long): String {
     if (utcMs <= 0L) return "never"
-    return Instant.ofEpochMilli(utcMs)
-        .atZone(ZoneId.systemDefault())
-        .format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault()))
+    return timestampFormatter().format(Instant.ofEpochMilli(utcMs))
 }
 
 @androidx.compose.ui.tooling.preview.Preview(name = "Watching preferences", widthDp = 360, heightDp = 420)

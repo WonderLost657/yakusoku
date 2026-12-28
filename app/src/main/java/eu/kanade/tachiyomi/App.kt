@@ -54,6 +54,7 @@ import eu.kanade.tachiyomi.util.system.animatorDurationScale
 import eu.kanade.tachiyomi.util.system.cancelNotification
 import eu.kanade.tachiyomi.util.system.notify
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -308,6 +309,7 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
             }.onFailure {
                 logcat(LogPriority.ERROR, it) { "Failed to enqueue TasteFusionWorker on foreground" }
             }
+            delay(1_500L)
             runCatching {
                 val ytiePrefs = Injekt.get<eu.kanade.tachiyomi.data.ytie.YtiePreferences>()
                 val trackerManager = Injekt.get<eu.kanade.tachiyomi.data.track.TrackerManager>()
@@ -352,6 +354,9 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         runCatching { imageLoaderInstance?.memoryCache?.clear() }
         runCatching { Injekt.get<eu.kanade.tachiyomi.data.prefetch.PrefetchManager>().clearMemoryCaches() }
         runCatching { Injekt.get<eu.kanade.tachiyomi.data.tasterank.TasteRankCoordinator>().invalidateCache() }
+        runCatching {
+            Injekt.get<eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteSnapshotStore>().invalidateMemoryCache()
+        }
     }
 
     override fun getPackageName(): String {

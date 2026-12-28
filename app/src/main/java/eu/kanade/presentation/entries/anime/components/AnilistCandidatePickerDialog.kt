@@ -32,6 +32,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import coil3.size.Precision
 import eu.kanade.presentation.components.AdaptiveSheet
 import eu.kanade.presentation.components.TabbedDialogPaddings
 import eu.kanade.presentation.theme.CinematicSecondaryButton
@@ -129,11 +131,16 @@ private fun CandidateItem(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AsyncImage(
-            model = ImageRequest.Builder(LocalContext.current)
+        val context = LocalContext.current
+        val coverRequest = remember(candidate.coverImageUrl, context) {
+            ImageRequest.Builder(context)
                 .data(candidate.coverImageUrl)
+                .precision(Precision.INEXACT)
                 .crossfade(true)
-                .build(),
+                .build()
+        }
+        AsyncImage(
+            model = coverRequest,
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier

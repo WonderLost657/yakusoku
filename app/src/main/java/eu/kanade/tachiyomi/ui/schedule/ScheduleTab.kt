@@ -355,6 +355,7 @@ data object ScheduleTab : Tab {
                                         items(
                                             items = visiblePremieres,
                                             key = { "prem_${it.id}" },
+                                            contentType = { "schedule_premiere_item" },
                                         ) { item ->
                                             ScheduleEpisodeCard(
                                                 item = item,
@@ -379,6 +380,7 @@ data object ScheduleTab : Tab {
                                         items(
                                             items = visibleEpisodes,
                                             key = { "ep_${it.id}" },
+                                            contentType = { "schedule_episode_item" },
                                         ) { item ->
                                             ScheduleEpisodeCard(
                                                 item = item,

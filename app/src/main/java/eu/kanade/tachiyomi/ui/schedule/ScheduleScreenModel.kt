@@ -123,8 +123,17 @@ class ScheduleScreenModel(
     private val sublabelFormatter = DateTimeFormatter.ofPattern("MMM d", Locale.getDefault())
     private val dayOfWeekFormatter = DateTimeFormatter.ofPattern("EEE", Locale.getDefault())
 
-    // In-memory cache: LocalDate -> Pair(Premieres, Episodes)
-    val scheduleCache = mutableMapOf<LocalDate, Pair<List<ScheduleEpisodeItem>, List<ScheduleEpisodeItem>>>()
+    // Bounded LRU in-memory cache: LocalDate -> Pair(Premieres, Episodes)
+    val scheduleCache: MutableMap<LocalDate, Pair<List<ScheduleEpisodeItem>, List<ScheduleEpisodeItem>>> =
+        object : LinkedHashMap<LocalDate, Pair<List<ScheduleEpisodeItem>, List<ScheduleEpisodeItem>>>(
+            MAX_CACHE_ENTRIES,
+            0.75f,
+            true,
+        ) {
+            override fun removeEldestEntry(
+                eldest: MutableMap.MutableEntry<LocalDate, Pair<List<ScheduleEpisodeItem>, List<ScheduleEpisodeItem>>>?,
+            ): Boolean = size > MAX_CACHE_ENTRIES
+        }
 
     init {
         val today = LocalDate.now(zoneId)
@@ -218,8 +227,8 @@ class ScheduleScreenModel(
 
     fun loadScheduleForDate(date: LocalDate, forceRefresh: Boolean = false) {
         // Check cache first to avoid redundant network requests when switching dates
-        if (!forceRefresh && scheduleCache.containsKey(date)) {
-            val cached = scheduleCache[date]!!
+        val cached = if (!forceRefresh) scheduleCache[date] else null
+        if (cached != null) {
             mutableState.update {
                 it.copy(
                     isLoading = false,
@@ -324,6 +333,10 @@ class ScheduleScreenModel(
                 logcat(LogPriority.ERROR, e) { "Failed to resolve anime for schedule: ${item.title}" }
             }
         }
+    }
+
+    companion object {
+        internal const val MAX_CACHE_ENTRIES = 21
     }
 }
 

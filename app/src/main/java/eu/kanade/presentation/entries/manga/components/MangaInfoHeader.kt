@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import coil3.size.Precision
 import eu.kanade.domain.entries.manga.model.hasCustomCover
 import eu.kanade.presentation.components.DropdownMenu
 import eu.kanade.presentation.entries.anime.components.AnimeActionRow
@@ -137,6 +138,7 @@ fun MangaInfoBox(
         val backdropImageModel = remember(backdropData, context) {
             ImageRequest.Builder(context)
                 .data(backdropData)
+                .precision(Precision.INEXACT)
                 .crossfade(false)
                 .build()
         }
@@ -577,7 +579,11 @@ private fun MangaAndSourceTitlesLarge(
             },
         ) {
             val coverRequest = remember(coverData, context) {
-                ImageRequest.Builder(context).data(coverData).crossfade(false).build()
+                ImageRequest.Builder(context)
+                    .data(coverData)
+                    .precision(Precision.INEXACT)
+                    .crossfade(false)
+                    .build()
             }
             CinematicAsyncArtwork(
                 transitionKey = CinematicArtworkTransitionKey(-manga.id),
@@ -630,7 +636,11 @@ private fun MangaAndSourceTitlesSmall(
             onClick = onCoverClick,
         ) {
             val coverRequest = remember(coverData, context) {
-                ImageRequest.Builder(context).data(coverData).crossfade(false).build()
+                ImageRequest.Builder(context)
+                    .data(coverData)
+                    .precision(Precision.INEXACT)
+                    .crossfade(false)
+                    .build()
             }
             CinematicAsyncArtwork(
                 transitionKey = CinematicArtworkTransitionKey(-manga.id),
