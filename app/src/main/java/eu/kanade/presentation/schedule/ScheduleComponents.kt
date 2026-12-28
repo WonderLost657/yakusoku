@@ -116,13 +116,17 @@ fun ScheduleDayTabs(
     modifier: Modifier = Modifier,
     today: LocalDate = LocalDate.now(ZoneId.systemDefault()),
 ) {
-    val displayedDays = remember(days, selectedDate) {
+    val displayedDays = remember(days, selectedDate, today) {
         if (days.isEmpty() || days.any { it.date == selectedDate }) {
             days
         } else {
             val customDay = ScheduleDay(
                 date = selectedDate,
-                label = selectedDate.format(DateTimeFormatter.ofPattern("EEE", Locale.getDefault())),
+                label = when (selectedDate) {
+                    today -> "Today"
+                    today.plusDays(1) -> "Tmrw"
+                    else -> selectedDate.format(DateTimeFormatter.ofPattern("EEE", Locale.getDefault()))
+                },
                 sublabel = selectedDate.format(DateTimeFormatter.ofPattern("MMM d", Locale.getDefault())),
                 startEpoch = 0,
                 endEpoch = 0,

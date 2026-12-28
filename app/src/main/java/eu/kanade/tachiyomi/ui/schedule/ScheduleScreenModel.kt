@@ -128,7 +128,7 @@ class ScheduleScreenModel(
 
     init {
         val today = LocalDate.now(zoneId)
-        val days = generateWeekDays(today)
+        val days = generateWeekDays(startDate = today, today = today)
         val initialNotifications = airingNotificationPreferences.airingNotificationsEnabled().get()
 
         mutableState.update {
@@ -149,15 +149,19 @@ class ScheduleScreenModel(
         loadScheduleForDate(today)
     }
 
-    private fun generateWeekDays(today: LocalDate): List<ScheduleDay> {
+    private fun generateWeekDays(
+        startDate: LocalDate,
+        today: LocalDate = LocalDate.now(zoneId),
+    ): List<ScheduleDay> {
+        val tomorrow = today.plusDays(1)
         return (0..6).map { offset ->
-            val date = today.plusDays(offset.toLong())
+            val date = startDate.plusDays(offset.toLong())
             val startEpoch = date.atStartOfDay(zoneId).toEpochSecond()
             val endEpoch = date.plusDays(1).atStartOfDay(zoneId).toEpochSecond() - 1
 
-            val label = when (offset) {
-                0 -> "Today"
-                1 -> "Tmrw"
+            val label = when (date) {
+                today -> "Today"
+                tomorrow -> "Tmrw"
                 else -> date.format(dayOfWeekFormatter)
             }
             val sublabel = date.format(sublabelFormatter)
@@ -179,7 +183,7 @@ class ScheduleScreenModel(
 
     fun selectToday() {
         val today = LocalDate.now(zoneId)
-        val days = generateWeekDays(today)
+        val days = generateWeekDays(startDate = today, today = today)
         mutableState.update { it.copy(days = days) }
         selectDate(today)
     }
@@ -189,9 +193,10 @@ class ScheduleScreenModel(
     }
 
     fun shiftWeek(weeks: Long) {
-        val anchor = state.value.days.firstOrNull()?.date ?: LocalDate.now(zoneId)
+        val today = LocalDate.now(zoneId)
+        val anchor = state.value.days.firstOrNull()?.date ?: today
         val shiftedAnchor = anchor.plusWeeks(weeks)
-        val days = generateWeekDays(shiftedAnchor)
+        val days = generateWeekDays(startDate = shiftedAnchor, today = today)
         mutableState.update { it.copy(days = days) }
         selectDate(shiftedAnchor)
     }

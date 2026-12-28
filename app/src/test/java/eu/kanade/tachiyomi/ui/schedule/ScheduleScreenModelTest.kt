@@ -48,6 +48,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @OptIn(ExperimentalCoroutinesApi::class, cafe.adriel.voyager.core.annotation.InternalVoyagerApi::class)
 class ScheduleScreenModelTest {
@@ -138,12 +139,69 @@ class ScheduleScreenModelTest {
         advanceUntilIdle()
 
         val state = screenModel.state.value
+        val dayFormatter = DateTimeFormatter.ofPattern("EEE", Locale.getDefault())
         assertFalse(state.isLoading)
         assertNull(state.error)
         assertEquals(7, state.days.size)
         assertEquals(0, state.selectedDayIndex)
         assertTrue(state.isToday)
         assertEquals("Today", state.days[0].label)
+        assertEquals("Tmrw", state.days[1].label)
+        for (i in 2..6) {
+            assertEquals(state.days[i].date.format(dayFormatter), state.days[i].label)
+        }
+    }
+
+    @Test
+    fun `shifting week uses weekday abbreviations instead of Today and Tmrw`() = runTest {
+        coEvery { mockMetadataService.getAiringSchedule(any(), any(), any(), any()) } returns emptyList()
+
+        val screenModel = createScreenModel()
+        advanceUntilIdle()
+
+        val dayFormatter = DateTimeFormatter.ofPattern("EEE", Locale.getDefault())
+        val today = screenModel.state.value.days[0].date
+        val tomorrow = today.plusDays(1)
+
+        // Shift forward to next week
+        screenModel.shiftWeek(1)
+        advanceUntilIdle()
+
+        val nextWeekDays = screenModel.state.value.days
+        assertEquals(7, nextWeekDays.size)
+        assertTrue(nextWeekDays.none { it.label == "Today" || it.label == "Tmrw" })
+        assertEquals(nextWeekDays[0].date.format(dayFormatter), nextWeekDays[0].label)
+        assertEquals(nextWeekDays[1].date.format(dayFormatter), nextWeekDays[1].label)
+
+        // Shift back to current week restores Today and Tmrw
+        screenModel.shiftWeek(-1)
+        advanceUntilIdle()
+
+        val returnedDays = screenModel.state.value.days
+        assertEquals(today, returnedDays[0].date)
+        assertEquals("Today", returnedDays[0].label)
+        assertEquals(tomorrow, returnedDays[1].date)
+        assertEquals("Tmrw", returnedDays[1].label)
+
+        // Shift backward to previous week
+        screenModel.shiftWeek(-1)
+        advanceUntilIdle()
+
+        val prevWeekDays = screenModel.state.value.days
+        assertEquals(7, prevWeekDays.size)
+        assertTrue(prevWeekDays.none { it.label == "Today" || it.label == "Tmrw" })
+        assertEquals(prevWeekDays[0].date.format(dayFormatter), prevWeekDays[0].label)
+        assertEquals(prevWeekDays[1].date.format(dayFormatter), prevWeekDays[1].label)
+
+        // selectToday restores Today and Tmrw
+        screenModel.selectToday()
+        advanceUntilIdle()
+
+        val resetDays = screenModel.state.value.days
+        assertEquals(today, resetDays[0].date)
+        assertEquals("Today", resetDays[0].label)
+        assertEquals(tomorrow, resetDays[1].date)
+        assertEquals("Tmrw", resetDays[1].label)
     }
 
     @Test
