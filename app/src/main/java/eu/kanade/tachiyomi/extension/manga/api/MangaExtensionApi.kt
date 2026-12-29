@@ -7,10 +7,13 @@ import eu.kanade.tachiyomi.extension.manga.util.MangaExtensionLoader
 import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.network.awaitSuccess
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromByteArray
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNames
 import kotlinx.serialization.json.okio.decodeFromBufferedSource
 import kotlinx.serialization.protobuf.ProtoBuf
@@ -22,21 +25,111 @@ import okio.buffer
 import okio.gzip
 import uy.kohesive.injekt.injectLazy
 import java.io.File
+import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
+internal const val INVALID_MANGA_REPO_URL_MESSAGE =
+    "Enter a valid HTTPS repository URL (e.g. .../index.min.json)"
+
+private val KNOWN_INDEX_FILES = setOf("index.min.json", "index.json", "repo.json")
+private val HEX_64_REGEX = Regex("^[a-fA-F0-9]{64}$")
+
 internal fun repoBase(index: String): String? {
-    val url = index.trim().toHttpUrlOrNull() ?: return null
-    val last = url.pathSegments.lastOrNull()
+    val trimmed = index.trim()
+    if (!trimmed.startsWith("https://", ignoreCase = true) || trimmed.startsWith("https:///", ignoreCase = true)) {
+        return null
+    }
+    val url = trimmed.toHttpUrlOrNull() ?: return null
     if (!url.isHttps ||
+        url.host.isBlank() ||
         url.username.isNotEmpty() ||
         url.password.isNotEmpty() ||
         url.query != null ||
-        url.fragment != null ||
-        (last != "index.min.json" && last != "repo.json")
+        url.fragment != null
     ) {
         return null
     }
-    return url.toString().removeSuffix("/$last")
+    val normalized = url.toString().trimEnd('/')
+    val last = url.pathSegments.lastOrNull { it.isNotBlank() }
+    val base = if (last != null && last in KNOWN_INDEX_FILES) {
+        normalized.removeSuffix("/$last").trimEnd('/')
+    } else {
+        normalized
+    }
+    return base.takeIf { it.isNotBlank() && it != "https://" }
+}
+
+internal fun normalizeSigningKeyFingerprint(raw: String?): String? {
+    val cleaned = raw
+        ?.trim()
+        ?.replace(":", "")
+        ?.replace(Regex("\\s+"), "")
+        ?.lowercase()
+        ?: return null
+    return cleaned.takeIf { HEX_64_REGEX.matches(it) }
+}
+
+internal fun deterministicRepoFingerprint(baseUrl: String): String {
+    val normalized = baseUrl.trim().trimEnd('/')
+    return MessageDigest.getInstance("SHA-256")
+        .digest(normalized.toByteArray(Charsets.UTF_8))
+        .joinToString("") { "%02x".format(it) }
+}
+
+private fun deriveRepoName(baseUrl: String): String {
+    val parsed = baseUrl.toHttpUrlOrNull()
+    val segments = parsed?.pathSegments?.filter { it.isNotBlank() }.orEmpty()
+    return when {
+        parsed?.host == "raw.githubusercontent.com" && segments.size >= 2 ->
+            "${segments[0]}/${segments[1]}"
+        else -> segments.lastOrNull { !it.equals("repo", ignoreCase = true) }
+            ?: segments.getOrNull(segments.size - 2)
+            ?: parsed?.host
+            ?: baseUrl
+    }
+}
+
+internal fun buildFallbackExtensionRepo(
+    baseUrl: String,
+    existingMeta: ExtensionRepo? = null,
+): ExtensionRepo {
+    val derivedName = deriveRepoName(baseUrl)
+    val cleanName = existingMeta?.name?.trim()?.takeIf { it.isNotBlank() } ?: derivedName
+    val cleanShortName = existingMeta?.shortName?.trim()?.takeIf { it.isNotBlank() } ?: cleanName
+    val cleanWebsite = existingMeta?.website?.trim()?.takeIf { it.startsWith("https://", ignoreCase = true) } ?: baseUrl
+    val fingerprint = normalizeSigningKeyFingerprint(existingMeta?.signingKeyFingerprint)
+        ?: deterministicRepoFingerprint(baseUrl)
+    return ExtensionRepo(
+        baseUrl = baseUrl,
+        name = cleanName,
+        shortName = cleanShortName,
+        website = cleanWebsite,
+        signingKeyFingerprint = fingerprint,
+    )
+}
+
+internal suspend fun resolveMangaExtensionRepo(
+    rawUrl: String,
+    fetchRepoDetails: suspend (String) -> ExtensionRepo?,
+    verifyIndexReachable: suspend (String) -> Unit,
+): ExtensionRepo {
+    val base = repoBase(rawUrl)
+        ?: throw IllegalArgumentException(INVALID_MANGA_REPO_URL_MESSAGE)
+    val fetched = fetchRepoDetails(base)
+    val normalizedFingerprint = normalizeSigningKeyFingerprint(fetched?.signingKeyFingerprint)
+    if (fetched != null && normalizedFingerprint != null) {
+        val fallbackName = deriveRepoName(base)
+        val cleanName = fetched.name.trim().ifBlank { fallbackName }
+        return fetched.copy(
+            baseUrl = base,
+            name = cleanName,
+            shortName = fetched.shortName?.trim()?.takeIf { it.isNotBlank() } ?: cleanName,
+            website = fetched.website.trim().takeIf { it.startsWith("https://", ignoreCase = true) } ?: base,
+            signingKeyFingerprint = normalizedFingerprint,
+        )
+    }
+    verifyIndexReachable(base)
+    return buildFallbackExtensionRepo(baseUrl = base, existingMeta = fetched)
 }
 
 internal fun ExtensionRepo.approval() = "$baseUrl#${signingKeyFingerprint.lowercase()}"
@@ -67,6 +160,24 @@ internal class MangaExtensionApi(
             .followSslRedirects(false)
             .callTimeout(60, TimeUnit.SECONDS)
             .build()
+    }
+
+    suspend fun verifyIndexReachable(baseUrl: String) = withContext(Dispatchers.IO) {
+        val indexUrl = "$baseUrl/index.min.json"
+        require(repoBase(indexUrl) == baseUrl) { INVALID_MANGA_REPO_URL_MESSAGE }
+        client.newCall(GET(indexUrl)).awaitSuccess().use { response ->
+            require(response.request.url.isHttps) { "Repository catalog redirected to an insecure URL." }
+            require(response.body.source().request(MAX_INDEX_BYTES).not()) {
+                "Repository catalog exceeds maximum size."
+            }
+            val body = response.body.string().trim()
+            val parsed = try {
+                json.parseToJsonElement(body)
+            } catch (_: Exception) {
+                throw IllegalArgumentException("Repository index.min.json is not valid JSON.")
+            }
+            require(parsed is JsonArray) { "Repository index.min.json must be a JSON array." }
+        }
     }
 
     suspend fun getExtensions(repo: ExtensionRepo): List<MangaExtension.Available> {

@@ -24,9 +24,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -55,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.domain.source.manga.interactor.ToggleMangaSource
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.presentation.theme.CinematicPrimaryButton
+import eu.kanade.presentation.theme.CinematicSecondaryButton
 import eu.kanade.presentation.theme.CinematicSurface
 import eu.kanade.presentation.theme.CinematicTheme
 import eu.kanade.presentation.theme.CinematicTokens
@@ -63,10 +66,15 @@ import eu.kanade.presentation.theme.ListRowsLoadingSkeleton
 import eu.kanade.presentation.theme.cinematicOutlinedTextFieldColors
 import eu.kanade.presentation.theme.cinematicSwitchColors
 import eu.kanade.tachiyomi.extension.manga.MangaExtensionManager
+import eu.kanade.tachiyomi.extension.manga.api.INVALID_MANGA_REPO_URL_MESSAGE
+import eu.kanade.tachiyomi.extension.manga.api.MangaExtensionApi
+import eu.kanade.tachiyomi.extension.manga.api.normalizeSigningKeyFingerprint
 import eu.kanade.tachiyomi.extension.manga.api.repoBase
+import eu.kanade.tachiyomi.extension.manga.api.resolveMangaExtensionRepo
 import eu.kanade.tachiyomi.extension.manga.model.MangaExtension
 import eu.kanade.tachiyomi.extension.manga.model.MangaLoadFailure
 import eu.kanade.tachiyomi.extension.manga.util.MangaExtensionLoader
+import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.ui.browse.anime.extension.HubBar
 import eu.kanade.tachiyomi.ui.browse.anime.extension.HubEmpty
@@ -98,6 +106,9 @@ import mihon.domain.extensionrepo.service.ExtensionRepoService
 import tachiyomi.presentation.core.components.material.Scaffold
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+import javax.net.ssl.SSLException
 
 @Composable
 internal fun MangaHub(navigateUp: () -> Unit, mediaTabs: @Composable () -> Unit) {
@@ -123,14 +134,18 @@ internal fun MangaHub(navigateUp: () -> Unit, mediaTabs: @Composable () -> Unit)
     var query by rememberSaveable { mutableStateOf("") }
     var section by rememberSaveable { mutableIntStateOf(0) }
     var language by rememberSaveable { mutableStateOf("") }
-    var index by rememberSaveable { mutableStateOf("") }
+    var showAddRepoDialog by remember { mutableStateOf(false) }
+    var isAddingRepo by remember { mutableStateOf(false) }
+    var addRepoError by remember { mutableStateOf<String?>(null) }
     var removing by remember { mutableStateOf<ExtensionRepo?>(null) }
     var review by remember { mutableStateOf<ExtensionRepo?>(null) }
     var trust by remember { mutableStateOf<MangaExtension.Untrusted?>(null) }
     var problemDetail by remember { mutableStateOf<Pair<String, MangaLoadFailure>?>(null) }
     var managingInstalled by remember { mutableStateOf<MangaExtension.Installed?>(null) }
     var busy by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf("") }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var successMessage by remember { mutableStateOf<String?>(null) }
+    val api = remember { MangaExtensionApi() }
     var isScanningRecommendations by remember { mutableStateOf(false) }
     var scannedStoreName by remember { mutableStateOf<String?>(null) }
     var recommendedExtensions by remember { mutableStateOf<List<RecommendedExtension>>(emptyList()) }
@@ -213,22 +228,100 @@ internal fun MangaHub(navigateUp: () -> Unit, mediaTabs: @Composable () -> Unit)
     fun perform(action: suspend () -> Unit) {
         if (busy) return
         busy = true
-        message = ""
+        errorMessage = null
+        successMessage = null
         scope.launch {
             try {
                 action()
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                message = "Could not complete action. Check repository, package version and signing certificate."
+                errorMessage = formatAddRepoError(
+                    e,
+                    fallback = "Could not complete action. Check repository, package version and signing certificate.",
+                )
             } finally {
                 busy = false
             }
         }
     }
 
+    suspend fun saveAndApproveRepo(repo: ExtensionRepo) {
+        require(repoBase("${repo.baseUrl}/index.min.json") == repo.baseUrl) {
+            INVALID_MANGA_REPO_URL_MESSAGE
+        }
+        val normalizedFingerprint = normalizeSigningKeyFingerprint(repo.signingKeyFingerprint)
+            ?: throw IllegalArgumentException("Repository signing key fingerprint is invalid.")
+        val normalizedRepo = repo.copy(signingKeyFingerprint = normalizedFingerprint)
+        val existingByFingerprint = repos.getRepoBySigningKeyFingerprint(normalizedRepo.signingKeyFingerprint)
+        if (existingByFingerprint != null && existingByFingerprint.baseUrl != normalizedRepo.baseUrl) {
+            throw IllegalStateException(
+                "A repository with the same signing key fingerprint already exists (${existingByFingerprint.name}).",
+            )
+        }
+        val previous = repos.getRepo(normalizedRepo.baseUrl)
+        if (previous == null) {
+            repos.insertRepo(
+                normalizedRepo.baseUrl,
+                normalizedRepo.name,
+                normalizedRepo.shortName,
+                normalizedRepo.website,
+                normalizedRepo.signingKeyFingerprint,
+            )
+        } else if (previous != normalizedRepo) {
+            if (!previous.signingKeyFingerprint.equals(normalizedRepo.signingKeyFingerprint, ignoreCase = true)) {
+                manager.approveRepo(previous, false)
+            }
+            // Delete + insert avoids the WHERE base_url = base_url tautology in extension_repos.sq upsert.
+            repos.deleteRepo(previous.baseUrl)
+            repos.insertRepo(
+                normalizedRepo.baseUrl,
+                normalizedRepo.name,
+                normalizedRepo.shortName,
+                normalizedRepo.website,
+                normalizedRepo.signingKeyFingerprint,
+            )
+        }
+        manager.approveRepo(normalizedRepo, true)
+    }
+
     suspend fun refresh() {
         val failures = manager.findAvailableExtensions()
-        if (failures > 0) message = "Could not load $failures repositories. Refresh to retry."
+        if (failures > 0) errorMessage = "Could not load $failures repositories. Refresh to retry."
+    }
+
+    fun addRepo(rawUrl: String) {
+        if (isAddingRepo) return
+        if (repoBase(rawUrl) == null) {
+            addRepoError = INVALID_MANGA_REPO_URL_MESSAGE
+            return
+        }
+        isAddingRepo = true
+        addRepoError = null
+        errorMessage = null
+        successMessage = null
+        scope.launch {
+            try {
+                val repo = resolveMangaExtensionRepo(
+                    rawUrl = rawUrl,
+                    fetchRepoDetails = { base -> Injekt.get<ExtensionRepoService>().fetchRepoDetails(base) },
+                    verifyIndexReachable = { base -> api.verifyIndexReachable(base) },
+                )
+                saveAndApproveRepo(repo)
+                showAddRepoDialog = false
+                addRepoError = null
+                refresh()
+                section = 1
+                language = ""
+                successMessage = "Repository added successfully."
+                scanMangaRecommendations(targetRepoUrl = repo.baseUrl, storeLabel = repo.name)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                addRepoError = formatAddRepoError(e)
+            } finally {
+                isAddingRepo = false
+            }
+        }
     }
 
     LaunchedEffect(manager) {
@@ -273,7 +366,7 @@ internal fun MangaHub(navigateUp: () -> Unit, mediaTabs: @Composable () -> Unit)
                         Uri.parse("package:${context.packageName}"),
                     ),
                 )
-                message = "Return here and tap again after allowing Android installation."
+                errorMessage = "Return here and tap again after allowing Android installation."
             } else {
                 context.startActivity(manager.installer(ext))
             }
@@ -292,7 +385,10 @@ internal fun MangaHub(navigateUp: () -> Unit, mediaTabs: @Composable () -> Unit)
             HubBar(navigateUp, searching, {
                 searching = !searching
                 if (!searching) query = ""
-            }, { section = 3 }, {
+            }, {
+                addRepoError = null
+                showAddRepoDialog = true
+            }, {
                 perform {
                     manager.refresh()
                     refresh()
@@ -345,13 +441,49 @@ internal fun MangaHub(navigateUp: () -> Unit, mediaTabs: @Composable () -> Unit)
                         Spacer(Modifier.width(10.dp))
                         Text(
                             text = "Package discovery failed. Refresh to retry.",
-                            style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextPrimary),
+                            style = CinematicTokens.BodySmallStyle.copy(color = colors.textPrimary),
                             modifier = Modifier.weight(1f),
                         )
                     }
                 }
             }
-            if (message.isNotBlank()) {
+            if (!errorMessage.isNullOrBlank()) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = CinematicTokens.OuterMarginPhone, vertical = 8.dp),
+                    color = colors.surface,
+                    shape = shapes.card,
+                    border = BorderStroke(1.dp, CinematicTokens.Error.copy(alpha = 0.5f)),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Default.Warning, contentDescription = null, tint = CinematicTokens.Error)
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = errorMessage.orEmpty(),
+                            style = CinematicTokens.BodySmallStyle.copy(color = colors.textPrimary),
+                            modifier = Modifier.weight(1f),
+                        )
+                        IconButton(
+                            onClick = { errorMessage = null },
+                            modifier = Modifier.sizeIn(
+                                minWidth = CinematicTokens.ControlTouchTarget,
+                                minHeight = CinematicTokens.ControlTouchTarget,
+                            ),
+                        ) {
+                            Icon(
+                                Icons.Default.Close,
+                                contentDescription = "Dismiss",
+                                tint = colors.textSecondary,
+                            )
+                        }
+                    }
+                }
+            }
+            if (!successMessage.isNullOrBlank()) {
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -364,13 +496,15 @@ internal fun MangaHub(navigateUp: () -> Unit, mediaTabs: @Composable () -> Unit)
                         modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        Icon(Icons.Default.Check, contentDescription = null, tint = colors.accent)
+                        Spacer(Modifier.width(10.dp))
                         Text(
-                            text = message,
-                            style = CinematicTokens.BodySmallStyle.copy(color = CinematicTokens.TextPrimary),
+                            text = successMessage.orEmpty(),
+                            style = CinematicTokens.BodySmallStyle.copy(color = colors.textPrimary),
                             modifier = Modifier.weight(1f),
                         )
                         IconButton(
-                            onClick = { message = "" },
+                            onClick = { successMessage = null },
                             modifier = Modifier.sizeIn(
                                 minWidth = CinematicTokens.ControlTouchTarget,
                                 minHeight = CinematicTokens.ControlTouchTarget,
@@ -379,7 +513,7 @@ internal fun MangaHub(navigateUp: () -> Unit, mediaTabs: @Composable () -> Unit)
                             Icon(
                                 Icons.Default.Close,
                                 contentDescription = "Dismiss",
-                                tint = CinematicTokens.TextSecondary,
+                                tint = colors.textSecondary,
                             )
                         }
                     }
@@ -404,154 +538,154 @@ internal fun MangaHub(navigateUp: () -> Unit, mediaTabs: @Composable () -> Unit)
                 ) {
                     when (section) {
                         3 -> {
-                            item(key = "add_repo_card") {
-                                CinematicSurface(
+                            item(key = "configured_header") {
+                                Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    backgroundColor = colors.surface,
-                                    shape = shapes.card,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Column(
-                                        modifier = Modifier.padding(16.dp),
-                                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                                    ) {
-                                        Text(
-                                            text = "Add Repository",
-                                            style = CinematicTokens.TitleMediumStyle.copy(
-                                                color = CinematicTokens.TextPrimary,
-                                                fontWeight = FontWeight.Bold,
-                                            ),
-                                        )
-                                        OutlinedTextField(
-                                            value = index,
-                                            onValueChange = { index = it },
-                                            modifier = Modifier.fillMaxWidth(),
-                                            singleLine = true,
-                                            shape = shapes.medium,
-                                            label = { Text("HTTPS index.min.json or repo.json") },
-                                            colors = cinematicOutlinedTextFieldColors(),
-                                        )
-                                        CinematicPrimaryButton(
-                                            text = "Review repository",
-                                            enabled = !busy && repoBase(index) != null,
-                                            shape = shapes.button,
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .heightIn(min = CinematicTokens.ControlTouchTarget),
-                                            onClick = {
-                                                perform {
-                                                    val base = requireNotNull(repoBase(index))
-                                                    val repo =
-                                                        requireNotNull(
-                                                            Injekt.get<ExtensionRepoService>()
-                                                                .fetchRepoDetails(base),
-                                                        )
-                                                    require(
-                                                        repo.signingKeyFingerprint.matches(Regex("[a-fA-F0-9]{64}")),
-                                                    )
-                                                    review = repo
-                                                }
-                                            },
-                                        )
-                                    }
+                                    Text(
+                                        text = "Configured Repositories (${repositories.size})",
+                                        style = CinematicTokens.TitleMediumStyle.copy(
+                                            color = colors.textPrimary,
+                                            fontFeatureSettings = "tnum",
+                                            fontWeight = FontWeight.Bold,
+                                        ),
+                                    )
+                                    CinematicPrimaryButton(
+                                        text = "Add Repo",
+                                        icon = Icons.Default.Add,
+                                        onClick = {
+                                            addRepoError = null
+                                            showAddRepoDialog = true
+                                        },
+                                        modifier = Modifier.heightIn(min = CinematicTokens.ControlTouchTarget),
+                                    )
                                 }
                             }
-                            item(key = "configured_header") {
-                                Text(
-                                    text = "Configured Repositories (${repositories.size})",
-                                    style = CinematicTokens.TitleMediumStyle.copy(
-                                        color = CinematicTokens.TextPrimary,
-                                        fontFeatureSettings = "tnum",
-                                        fontWeight = FontWeight.Bold,
-                                    ),
-                                )
-                            }
-                            items(
-                                items = repositories.filter { it.name.contains(query, true) },
-                                key = { it.baseUrl },
-                            ) { repo ->
-                                CinematicSurface(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    backgroundColor = colors.surface,
-                                    shape = shapes.card,
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(16.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
+                            if (repositories.isEmpty()) {
+                                item(key = "repos_empty_state") {
+                                    CinematicSurface(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        backgroundColor = colors.surface,
+                                        shape = shapes.card,
                                     ) {
-                                        Column(
-                                            modifier = Modifier.weight(1f),
-                                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                                        ) {
+                                        Column(modifier = Modifier.padding(16.dp)) {
                                             Text(
-                                                text = repo.name,
+                                                text = "No extension repositories configured.",
                                                 style = CinematicTokens.BodyMediumStyle.copy(
-                                                    color = CinematicTokens.TextPrimary,
+                                                    color = colors.textPrimary,
                                                     fontWeight = FontWeight.SemiBold,
                                                 ),
                                             )
-                                            if (!manager.approved(repo)) {
-                                                Text(
-                                                    text = "Repository not approved",
-                                                    style = CinematicTokens.BodySmallStyle.copy(
-                                                        color = colors.accent,
-                                                    ),
-                                                )
-                                            }
-                                            diagnostics[repo.baseUrl]?.let {
-                                                Text(
-                                                    text =
-                                                    "${it.format} · ${it.acceptedCount} accepted · " +
-                                                        "${it.unsupportedApiCount} unsupported API · " +
-                                                        "${it.contentRestrictedCount} restricted",
-                                                    style =
-                                                    CinematicTokens.BodySmallStyle.copy(
-                                                        color =
-                                                        CinematicTokens.TextSecondary,
-                                                    ),
-                                                )
-                                            }
+                                            Spacer(Modifier.height(8.dp))
                                             Text(
-                                                text = "SHA-256 · ${repo.signingKeyFingerprint.take(16)}…",
-                                                style =
-                                                CinematicTokens.LabelTagStyle.copy(
-                                                    color =
-                                                    CinematicTokens.TextSecondary,
+                                                text =
+                                                "Add a Mihon/Tachiyomi-compatible extension repository URL (HTTPS) " +
+                                                    "to discover and install community manga extensions.",
+                                                style = CinematicTokens.BodySmallStyle.copy(
+                                                    color = colors.textSecondary,
                                                 ),
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
                                             )
-                                            if (!manager.approved(repo)) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .heightIn(min = CinematicTokens.ControlTouchTarget)
-                                                        .clickable { review = repo }
-                                                        .padding(end = 12.dp),
-                                                    contentAlignment = Alignment.CenterStart,
-                                                ) {
+                                            Spacer(Modifier.height(12.dp))
+                                            CinematicSecondaryButton(
+                                                text = "Add Repo",
+                                                modifier = Modifier.heightIn(min = CinematicTokens.ControlTouchTarget),
+                                                onClick = {
+                                                    addRepoError = null
+                                                    showAddRepoDialog = true
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                            } else {
+                                items(
+                                    items = repositories.filter {
+                                        it.name.contains(query, true) || it.baseUrl.contains(query, true)
+                                    },
+                                    key = { it.baseUrl },
+                                ) { repo ->
+                                    CinematicSurface(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        backgroundColor = colors.surface,
+                                        shape = shapes.card,
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(16.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.weight(1f),
+                                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                            ) {
+                                                Text(
+                                                    text = repo.name,
+                                                    style = CinematicTokens.BodyMediumStyle.copy(
+                                                        color = colors.textPrimary,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                    ),
+                                                )
+                                                if (!manager.approved(repo)) {
                                                     Text(
-                                                        text = "Review repository",
-                                                        style = CinematicTokens.BodyMediumStyle.copy(
+                                                        text = "Repository not approved",
+                                                        style = CinematicTokens.BodySmallStyle.copy(
                                                             color = colors.accent,
-                                                            fontWeight = FontWeight.SemiBold,
                                                         ),
                                                     )
                                                 }
+                                                diagnostics[repo.baseUrl]?.let {
+                                                    Text(
+                                                        text =
+                                                        "${it.format} · ${it.acceptedCount} accepted · " +
+                                                            "${it.unsupportedApiCount} unsupported API · " +
+                                                            "${it.contentRestrictedCount} restricted",
+                                                        style = CinematicTokens.BodySmallStyle.copy(
+                                                            color = colors.textSecondary,
+                                                        ),
+                                                    )
+                                                }
+                                                Text(
+                                                    text = repo.baseUrl,
+                                                    style = CinematicTokens.BodySmallStyle.copy(
+                                                        color = colors.textSecondary,
+                                                    ),
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                                if (!manager.approved(repo)) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .heightIn(min = CinematicTokens.ControlTouchTarget)
+                                                            .clickable { review = repo }
+                                                            .padding(end = 12.dp),
+                                                        contentAlignment = Alignment.CenterStart,
+                                                    ) {
+                                                        Text(
+                                                            text = "Approve repository",
+                                                            style = CinematicTokens.BodyMediumStyle.copy(
+                                                                color = colors.accent,
+                                                                fontWeight = FontWeight.SemiBold,
+                                                            ),
+                                                        )
+                                                    }
+                                                }
                                             }
-                                        }
-                                        IconButton(
-                                            onClick = { removing = repo },
-                                            modifier = Modifier.sizeIn(
-                                                minWidth = CinematicTokens.ControlTouchTarget,
-                                                minHeight = CinematicTokens.ControlTouchTarget,
-                                            ),
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.DeleteOutline,
-                                                contentDescription = "Remove repository",
-                                                tint = CinematicTokens.Error,
-                                            )
+                                            IconButton(
+                                                onClick = { removing = repo },
+                                                modifier = Modifier.sizeIn(
+                                                    minWidth = CinematicTokens.ControlTouchTarget,
+                                                    minHeight = CinematicTokens.ControlTouchTarget,
+                                                ),
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.Delete,
+                                                    contentDescription = "Remove repository",
+                                                    tint = CinematicTokens.Error,
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -636,16 +770,14 @@ internal fun MangaHub(navigateUp: () -> Unit, mediaTabs: @Composable () -> Unit)
                                                     Column(modifier = Modifier.weight(1f)) {
                                                         Text(
                                                             text = source.name,
-                                                            style =
-                                                            CinematicTokens.BodyMediumStyle.copy(
-                                                                color =
-                                                                CinematicTokens.TextPrimary,
+                                                            style = CinematicTokens.BodyMediumStyle.copy(
+                                                                color = colors.textPrimary,
                                                             ),
                                                         )
                                                         Text(
                                                             text = "${source.lang.uppercase()} • ${source.id}",
                                                             style = CinematicTokens.LabelTagStyle.copy(
-                                                                color = CinematicTokens.TextSecondary,
+                                                                color = colors.textSecondary,
                                                                 fontFeatureSettings = "tnum",
                                                             ),
                                                         )
@@ -805,7 +937,7 @@ internal fun MangaHub(navigateUp: () -> Unit, mediaTabs: @Composable () -> Unit)
                                     Text(
                                         text = "Pending Updates (${filteredUpdates.size})",
                                         style = CinematicTokens.TitleMediumStyle.copy(
-                                            color = CinematicTokens.TextPrimary,
+                                            color = colors.textPrimary,
                                             fontFeatureSettings = "tnum",
                                             fontWeight = FontWeight.Bold,
                                         ),
@@ -882,6 +1014,21 @@ internal fun MangaHub(navigateUp: () -> Unit, mediaTabs: @Composable () -> Unit)
             },
         )
     }
+    if (showAddRepoDialog) {
+        AddMangaRepositoryDialog(
+            isAdding = isAddingRepo,
+            externalError = addRepoError,
+            onClearError = { addRepoError = null },
+            onDismiss = {
+                if (!isAddingRepo) {
+                    showAddRepoDialog = false
+                    addRepoError = null
+                }
+            },
+            onConfirm = { url -> addRepo(url) },
+        )
+    }
+
     review?.let { repo ->
         KineticDialog(
             onDismissRequest = { review = null },
@@ -893,25 +1040,11 @@ internal fun MangaHub(navigateUp: () -> Unit, mediaTabs: @Composable () -> Unit)
             onConfirm = {
                 review = null
                 perform {
-                    require(repoBase("${repo.baseUrl}/index.min.json") == repo.baseUrl)
-                    require(repo.signingKeyFingerprint.matches(Regex("[a-fA-F0-9]{64}")))
-                    val previous = repos.getRepo(repo.baseUrl)
-                    if (previous == null) {
-                        repos.insertRepo(
-                            repo.baseUrl,
-                            repo.name,
-                            repo.shortName,
-                            repo.website,
-                            repo.signingKeyFingerprint,
-                        )
-                    } else {
-                        require(previous == repo)
-                    }
-                    manager.approveRepo(repo, true)
-                    index = ""
+                    saveAndApproveRepo(repo)
                     refresh()
                     section = 1
                     language = ""
+                    successMessage = "Repository added successfully."
                     scanMangaRecommendations(targetRepoUrl = repo.baseUrl, storeLabel = repo.name)
                 }
             },
@@ -935,4 +1068,89 @@ private fun MangaExtension.languages(): List<String> = when (this) {
     is MangaExtension.Installed -> sources.map { it.lang }
     is MangaExtension.Available -> sources.map { it.lang }.ifEmpty { listOf(lang) }
     is MangaExtension.Untrusted -> emptyList()
+}
+
+@Composable
+private fun AddMangaRepositoryDialog(
+    isAdding: Boolean,
+    externalError: String?,
+    onClearError: () -> Unit,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
+    val colors = CinematicTheme.colors
+    var url by rememberSaveable { mutableStateOf("") }
+    var localError by remember { mutableStateOf<String?>(null) }
+    val displayError = localError ?: externalError
+
+    KineticDialog(
+        onDismissRequest = onDismiss,
+        title = "Add Extension Repository",
+        icon = Icons.Default.Add,
+        confirmText = if (isAdding) "Adding..." else "Add",
+        confirmEnabled = !isAdding,
+        onConfirm = {
+            if (isAdding) return@KineticDialog
+            val trimmed = url.trim()
+            if (repoBase(trimmed) != null) {
+                localError = null
+                onConfirm(trimmed)
+            } else {
+                localError = INVALID_MANGA_REPO_URL_MESSAGE
+            }
+        },
+        dismissText = "Cancel",
+        onDismiss = onDismiss,
+        content = {
+            Column {
+                Text(
+                    text = "Enter the repository index URL (must start with https://).",
+                    style = CinematicTokens.BodySmallStyle.copy(color = colors.textSecondary),
+                )
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = url,
+                    onValueChange = {
+                        url = it
+                        localError = null
+                        onClearError()
+                    },
+                    label = { Text("Repository Index URL") },
+                    placeholder = { Text("https://.../index.min.json") },
+                    isError = displayError != null,
+                    enabled = !isAdding,
+                    singleLine = true,
+                    colors = cinematicOutlinedTextFieldColors(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (isAdding) {
+                    Spacer(Modifier.height(8.dp))
+                    LinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth().height(2.dp),
+                        color = colors.accent,
+                        trackColor = colors.divider,
+                    )
+                }
+                if (!displayError.isNullOrBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = displayError,
+                        color = CinematicTokens.Error,
+                        style = CinematicTokens.BodySmallStyle,
+                    )
+                }
+            }
+        },
+    )
+}
+
+private fun formatAddRepoError(
+    error: Throwable,
+    fallback: String = "Could not add repository. Check the URL and your connection.",
+): String = when (error) {
+    is UnknownHostException -> "Could not reach repository host. Check the URL and your connection."
+    is SocketTimeoutException -> "Connection timed out while loading repository."
+    is SSLException -> "Secure HTTPS connection failed for this repository."
+    is HttpException -> "Repository returned HTTP ${error.code}. Check that the URL hosts index.min.json."
+    else -> error.message?.trim()?.takeIf { it.isNotBlank() } ?: fallback
 }
