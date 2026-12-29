@@ -42,8 +42,8 @@ android {
     defaultConfig {
         applicationId = "app.yakusoku"
 
-        versionCode = 134
-        versionName = "0.1.0-beta.2"
+        versionCode = 135
+        versionName = "0.1.0-beta.3"
 
         buildConfigField("String", "COMMIT_COUNT", "\"${getCommitCount()}\"")
         buildConfigField("String", "COMMIT_SHA", "\"${getGitSha()}\"")

@@ -52,7 +52,7 @@ body:
       label: Yakusoku version
       description: You can find your Yakusoku version in **More → About**.
       placeholder: |
-        Example: "0.1.0-beta.2"
+        Example: "0.1.0-beta.3"
     validations:
       required: true
 
@@ -97,7 +97,7 @@ body:
           required: true
         - label: I have checked the [Yakusoku website](https://getyakusoku.vercel.app/) and [repository](https://github.com/WonderLost657/yakusoku).
           required: true
-        - label: I have updated the app to version **[0.1.0-beta.2](https://github.com/WonderLost657/yakusoku/releases/latest)**.
+        - label: I have updated the app to version **[0.1.0-beta.3](https://github.com/WonderLost657/yakusoku/releases/latest)**.
           required: true
         - label: I have filled out all of the requested information in this form, including specific version numbers.
           required: true
