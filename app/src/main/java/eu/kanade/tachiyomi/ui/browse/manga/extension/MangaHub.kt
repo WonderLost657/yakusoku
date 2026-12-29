@@ -305,6 +305,7 @@ internal fun MangaHub(navigateUp: () -> Unit, mediaTabs: @Composable () -> Unit)
                     rawUrl = rawUrl,
                     fetchRepoDetails = { base -> Injekt.get<ExtensionRepoService>().fetchRepoDetails(base) },
                     verifyIndexReachable = { base -> api.verifyIndexReachable(base) },
+                    fetchDirectIndexV2Store = { base -> api.fetchDirectIndexV2Store(base) },
                 )
                 saveAndApproveRepo(repo)
                 showAddRepoDialog = false
@@ -1116,7 +1117,7 @@ private fun AddMangaRepositoryDialog(
                         onClearError()
                     },
                     label = { Text("Repository Index URL") },
-                    placeholder = { Text("https://.../index.min.json") },
+                    placeholder = { Text("https://.../index.min.json or index.pb") },
                     isError = displayError != null,
                     enabled = !isAdding,
                     singleLine = true,
@@ -1151,6 +1152,6 @@ private fun formatAddRepoError(
     is UnknownHostException -> "Could not reach repository host. Check the URL and your connection."
     is SocketTimeoutException -> "Connection timed out while loading repository."
     is SSLException -> "Secure HTTPS connection failed for this repository."
-    is HttpException -> "Repository returned HTTP ${error.code}. Check that the URL hosts index.min.json."
+    is HttpException -> "Repository returned HTTP ${error.code}. Check that the URL hosts index.min.json or index.pb."
     else -> error.message?.trim()?.takeIf { it.isNotBlank() } ?: fallback
 }

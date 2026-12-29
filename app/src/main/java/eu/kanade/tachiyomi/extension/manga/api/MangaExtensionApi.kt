@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import eu.kanade.tachiyomi.extension.manga.model.MangaExtension
 import eu.kanade.tachiyomi.extension.manga.util.MangaExtensionLoader
 import eu.kanade.tachiyomi.network.GET
+import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.network.awaitSuccess
 import kotlinx.coroutines.Dispatchers
@@ -31,7 +32,8 @@ import java.util.concurrent.TimeUnit
 internal const val INVALID_MANGA_REPO_URL_MESSAGE =
     "Enter a valid HTTPS repository URL (e.g. .../index.min.json)"
 
-private val KNOWN_INDEX_FILES = setOf("index.min.json", "index.json", "repo.json")
+private val DIRECT_INDEX_V2_FILES = listOf("index.pb", "index.pb.gz")
+private val KNOWN_INDEX_FILES = setOf("index.min.json", "index.json", "repo.json", "index.pb", "index.pb.gz")
 private val HEX_64_REGEX = Regex("^[a-fA-F0-9]{64}$")
 
 internal fun repoBase(index: String): String? {
@@ -108,13 +110,41 @@ internal fun buildFallbackExtensionRepo(
     )
 }
 
+internal fun isDirectIndexV2Url(rawUrl: String): Boolean {
+    val url = rawUrl.trim().toHttpUrlOrNull() ?: return false
+    val last = url.pathSegments.lastOrNull { it.isNotBlank() }
+    return last != null && last in DIRECT_INDEX_V2_FILES
+}
+
+internal fun extensionRepoFromStore(
+    baseUrl: String,
+    store: NetworkMangaExtensionStore,
+): ExtensionRepo {
+    val fallbackName = deriveRepoName(baseUrl)
+    return ExtensionRepo(
+        baseUrl = baseUrl,
+        name = store.name.trim().ifBlank { fallbackName },
+        shortName = store.badgeLabel.trim().ifBlank { null },
+        website = store.contact.website.trim().ifBlank { baseUrl },
+        signingKeyFingerprint = normalizeSigningKeyFingerprint(store.signingKey)
+            ?: deterministicRepoFingerprint(baseUrl),
+    )
+}
+
 internal suspend fun resolveMangaExtensionRepo(
     rawUrl: String,
     fetchRepoDetails: suspend (String) -> ExtensionRepo?,
     verifyIndexReachable: suspend (String) -> Unit,
+    fetchDirectIndexV2Store: suspend (String) -> NetworkMangaExtensionStore? = { null },
 ): ExtensionRepo {
     val base = repoBase(rawUrl)
         ?: throw IllegalArgumentException(INVALID_MANGA_REPO_URL_MESSAGE)
+    if (isDirectIndexV2Url(rawUrl)) {
+        val directStore = fetchDirectIndexV2Store(base)
+        if (directStore != null) {
+            return extensionRepoFromStore(base, directStore)
+        }
+    }
     val fetched = fetchRepoDetails(base)
     val normalizedFingerprint = normalizeSigningKeyFingerprint(fetched?.signingKeyFingerprint)
     if (fetched != null && normalizedFingerprint != null) {
@@ -127,6 +157,10 @@ internal suspend fun resolveMangaExtensionRepo(
             website = fetched.website.trim().takeIf { it.startsWith("https://", ignoreCase = true) } ?: base,
             signingKeyFingerprint = normalizedFingerprint,
         )
+    }
+    val directStore = fetchDirectIndexV2Store(base)
+    if (directStore != null) {
+        return extensionRepoFromStore(base, directStore)
     }
     verifyIndexReachable(base)
     return buildFallbackExtensionRepo(baseUrl = base, existingMeta = fetched)
@@ -180,6 +214,22 @@ internal class MangaExtensionApi(
         }
     }
 
+    suspend fun fetchDirectIndexV2Store(repoBaseUrl: String): NetworkMangaExtensionStore? = withContext(
+        Dispatchers.IO,
+    ) {
+        for (candidate in DIRECT_INDEX_V2_FILES) {
+            val url = "$repoBaseUrl/$candidate"
+            require(repoBase(url) == repoBaseUrl) { INVALID_MANGA_REPO_URL_MESSAGE }
+            val store = try {
+                decodeStore(readBoundedHttpsBytes(url))
+            } catch (e: HttpException) {
+                if (e.code == 404) continue else throw e
+            }
+            return@withContext store
+        }
+        null
+    }
+
     suspend fun getExtensions(repo: ExtensionRepo): List<MangaExtension.Available> {
         return getExtensionsWithDiagnostics(repo).extensions
     }
@@ -193,12 +243,28 @@ internal class MangaExtensionApi(
             return fetchIndexV2(repo, indexV2Url)
         }
 
-        val response = client.newCall(GET(repoUrl)).awaitSuccess()
-        return response.use {
-            require(it.request.url.isHttps) { "Repository catalog redirected to an insecure URL." }
-            require(it.body.source().request(MAX_INDEX_BYTES).not()) { "Repository catalog exceeds maximum size." }
-            parseIndexWithDiagnostics(json, it.body.string(), repo.baseUrl)
+        val legacyResult = try {
+            client.newCall(GET(repoUrl)).awaitSuccess().use {
+                require(it.request.url.isHttps) { "Repository catalog redirected to an insecure URL." }
+                require(it.body.source().request(MAX_INDEX_BYTES).not()) { "Repository catalog exceeds maximum size." }
+                parseIndexWithDiagnostics(json, it.body.string(), repo.baseUrl)
+            }
+        } catch (e: HttpException) {
+            if (e.code != 404) throw e
+            null
         }
+        if (legacyResult != null) return legacyResult
+
+        var lastNotFound: HttpException? = null
+        for (candidate in DIRECT_INDEX_V2_FILES) {
+            try {
+                return fetchIndexV2(repo, "${repo.baseUrl}/$candidate")
+            } catch (e: HttpException) {
+                if (e.code != 404) throw e
+                lastNotFound = e
+            }
+        }
+        throw lastNotFound ?: HttpException(404)
     }
 
     private suspend fun fetchIndexV2Url(repoBaseUrl: String): String? {
@@ -221,7 +287,9 @@ internal class MangaExtensionApi(
         val storeBytes = readBoundedHttpsBytes(indexUrl)
         val store = decodeStore(storeBytes)
         if (store.signingKey.isNotBlank()) {
-            require(store.signingKey.equals(repo.signingKeyFingerprint, ignoreCase = true)) {
+            val storeFingerprint = normalizeSigningKeyFingerprint(store.signingKey)
+            val repoFingerprint = normalizeSigningKeyFingerprint(repo.signingKeyFingerprint)
+            require(storeFingerprint != null && storeFingerprint == repoFingerprint) {
                 "Index signing key does not match approved repository fingerprint."
             }
         }
