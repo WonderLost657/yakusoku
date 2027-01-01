@@ -26,6 +26,9 @@ import eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteEntry
 import eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteMapper
 import eu.kanade.tachiyomi.data.ytie.tracker.TrackerTasteStatus
 import eu.kanade.tachiyomi.ui.search.AnimeSeriesGrouper
+import eu.kanade.tachiyomi.ui.stats.EraBucket
+import eu.kanade.tachiyomi.ui.stats.WrappedInput
+import eu.kanade.tachiyomi.ui.stats.YakusokuWrappedCalculator
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.anime.model.getAnilistId
 import tachiyomi.domain.history.anime.model.AnimeHistoryWithRelations
@@ -55,6 +58,8 @@ data class UserTasteProfile(
     val positiveGenreWeights: Map<String, Double> = emptyMap(),
     val negativeGenreWeights: Map<String, Double> = emptyMap(),
     val preferredFormats: Map<String, Double> = emptyMap(),
+    val eraAffinities: Map<EraBucket, Double> = emptyMap(),
+    val dominantEra: EraBucket? = null,
     val completedTitles: Set<String> = emptySet(),
     val completedAnimeIds: Set<Long> = emptySet(),
     val libraryTitles: Set<String> = emptySet(),
@@ -113,6 +118,7 @@ class LocalAnimeRecommendationEngine {
         // Bounding limits to prevent a single long-running franchise from dominating the taste profile
         const val MAX_ANIME_GENRE_CONTRIBUTION = 5.0
         const val MAX_FRANCHISE_GENRE_CONTRIBUTION = 10.0
+        const val MAX_ERA_BOOST = 0.06
 
         // Reference current year for freshness calculations
         const val REFERENCE_YEAR = 2026
@@ -243,6 +249,8 @@ class LocalAnimeRecommendationEngine {
         feedback: Collection<FeedbackRecord> = emptyList(),
         remoteModels: Collection<TasteSnapshot> = emptyList(),
         trackerAnimeEntries: List<TrackerTasteEntry> = emptyList(),
+        yearByLocalAnimeId: Map<Long, Int> = emptyMap(),
+        yearByAnilistId: Map<Long, Int> = emptyMap(),
     ): UserTasteProfile {
         val positiveGenreMap = mutableMapOf<String, Double>()
         val negativeGenreMap = mutableMapOf<String, Double>()
@@ -492,6 +500,28 @@ class LocalAnimeRecommendationEngine {
             explicit + ("studios" to mergedStudios)
         }
 
+        val eraWeights = if (yearByLocalAnimeId.isNotEmpty() ||
+            yearByAnilistId.isNotEmpty() ||
+            trackerAnimeEntries.any { it.releaseYear != null }
+        ) {
+            YakusokuWrappedCalculator.computeEraWeights(
+                input = WrappedInput(
+                    libraryAnime = library,
+                    trackerAnimeEntries = trackerAnimeEntries,
+                    animeYearByLocalId = yearByLocalAnimeId,
+                    animeYearByAnilistId = yearByAnilistId,
+                    likedAnimeIds = userRatings.filterValues { it >= 7.0 }.keys,
+                    dislikedAnimeIds = negativeAnimeIds,
+                ),
+                uniqueAnime = library.distinctBy { it.id },
+                uniqueManga = emptyList(),
+            )
+        } else {
+            emptyMap()
+        }
+        val eraAffinity = YakusokuWrappedCalculator.computeEraAffinity(eraWeights)
+        val eraAffinities = eraAffinity.shares.mapValues { it.value.toDouble() }
+
         return UserTasteProfile(
             explicitFeatures = mergedExplicitFeatures,
             dislikedKeys = animeFeedback.filter {
@@ -500,6 +530,8 @@ class LocalAnimeRecommendationEngine {
             positiveGenreWeights = positiveGenreMap,
             negativeGenreWeights = negativeGenreMap,
             preferredFormats = formatCounts,
+            eraAffinities = eraAffinities,
+            dominantEra = eraAffinity.dominantEra,
             completedTitles = completedTitles,
             completedAnimeIds = completedAnimeIds,
             libraryTitles = libraryTitles,
@@ -673,7 +705,22 @@ class LocalAnimeRecommendationEngine {
                 labels.map { profile.explicitFeatures[dimension]?.get(it) ?: 0.0 }
             }.sum().coerceIn(-5.0, 5.0) /
                 50.0
-        val totalScore = (baseScore - (negPenalty * 0.20) + sequelBonus + explicitMetadata).coerceIn(0.0, 1.0)
+        val eraBoost = if (profile.eraAffinities.isNotEmpty() && year != null) {
+            val candidateEra = EraBucket.fromYear(year)
+            val maxEra = profile.eraAffinities.values.maxOrNull() ?: 0.0
+            if (candidateEra != null && maxEra > 0.0) {
+                val share = (profile.eraAffinities[candidateEra] ?: 0.0) / maxEra
+                (share * MAX_ERA_BOOST).coerceIn(0.0, MAX_ERA_BOOST)
+            } else {
+                0.0
+            }
+        } else {
+            0.0
+        }
+        val totalScore = (baseScore - (negPenalty * 0.20) + sequelBonus + explicitMetadata + eraBoost).coerceIn(
+            0.0,
+            1.0,
+        )
 
         // Evidence-grounded explanation
         val explanation =
@@ -823,6 +870,8 @@ class LocalAnimeRecommendationEngine {
         feedback: Collection<FeedbackRecord> = emptyList(),
         remoteModels: Collection<TasteSnapshot> = emptyList(),
         trackerAnimeEntries: List<TrackerTasteEntry> = emptyList(),
+        yearByLocalAnimeId: Map<Long, Int> = emptyMap(),
+        yearByAnilistId: Map<Long, Int> = emptyMap(),
     ): RecommendationResult {
         if (candidates.isEmpty() && fallbackPool.isEmpty()) {
             return RecommendationResult(
@@ -842,6 +891,8 @@ class LocalAnimeRecommendationEngine {
             feedback = feedback,
             remoteModels = remoteModels,
             trackerAnimeEntries = trackerAnimeEntries,
+            yearByLocalAnimeId = yearByLocalAnimeId,
+            yearByAnilistId = yearByAnilistId,
         )
 
         // 2. Candidate Deduplication & Eligibility Filtering

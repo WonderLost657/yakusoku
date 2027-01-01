@@ -397,6 +397,7 @@ data class AnilistRecommendation(
     val type: String? = null,
     val isAdult: Boolean = false,
     val rating: Int = 0,
+    val seasonYear: Int? = null,
 ) : Serializable
 
 fun AnilistRecommendationNodeDto.toDomain(): AnilistRecommendation? {
@@ -422,5 +423,6 @@ fun AnilistRecommendationNodeDto.toDomain(): AnilistRecommendation? {
         type = node.type,
         isAdult = node.isAdult == true,
         rating = rating ?: 0,
+        seasonYear = node.seasonYear ?: node.startDate?.year,
     )
 }

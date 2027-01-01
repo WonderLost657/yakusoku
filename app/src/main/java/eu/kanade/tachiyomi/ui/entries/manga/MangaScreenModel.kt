@@ -353,18 +353,19 @@ class MangaScreenModel(
                 val ytieEnabled = runCatching {
                     Injekt.get<eu.kanade.tachiyomi.data.ytie.YtiePreferences>().enabled().get()
                 }.getOrDefault(false)
-                val affinities = if (ytieEnabled) {
-                    MoreLikeThisRanker.loadLocalGenreAffinities()
+                val signals = if (ytieEnabled) {
+                    MoreLikeThisRanker.loadLocalTasteSignals()
                 } else {
-                    emptyMap()
+                    eu.kanade.tachiyomi.ui.discovery.LocalTasteSignals()
                 }
                 val ranked = MoreLikeThisRanker.rank(
                     sourceMediaId = anilistId,
                     type = "MANGA",
                     candidates = rawRecs,
-                    genreAffinities = affinities,
+                    genreAffinities = signals.genreAffinities,
                     ytieEnabled = ytieEnabled,
                     limit = 12,
+                    eraAffinities = signals.eraAffinities,
                 )
                 updateSuccessState { currentState ->
                     if (currentState.manga.id == targetManga.id) {

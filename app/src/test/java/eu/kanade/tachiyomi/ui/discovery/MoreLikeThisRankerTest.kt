@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.discovery
 
 import eu.kanade.tachiyomi.metadata.anilist.AnilistRecommendation
+import eu.kanade.tachiyomi.ui.stats.EraBucket
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -17,6 +18,7 @@ class MoreLikeThisRankerTest {
         isAdult: Boolean = false,
         averageScore: Int? = 80,
         type: String = "ANIME",
+        seasonYear: Int? = null,
     ) = AnilistRecommendation(
         id = id,
         preferredTitle = "Title $id",
@@ -27,6 +29,7 @@ class MoreLikeThisRankerTest {
         type = type,
         isAdult = isAdult,
         rating = rating,
+        seasonYear = seasonYear,
     )
 
     @Test
@@ -105,5 +108,36 @@ class MoreLikeThisRankerTest {
         assertEquals(150, ranked.first().item.rating)
         assertTrue(ranked.none { it.item.id == 100 || it.item.id == 101 || it.item.id == 102 })
         assertEquals(ranked.size, ranked.map { it.item.id }.distinct().size)
+    }
+
+    @Test
+    fun `era affinity gently favors preferred release era and stays safe when years are absent`() {
+        val candidates = listOf(
+            rec(id = 1, rating = 90, genres = listOf("Drama"), seasonYear = 2024),
+            rec(id = 2, rating = 88, genres = listOf("Drama"), seasonYear = 2004),
+            rec(id = 3, rating = 85, genres = listOf("Drama"), seasonYear = null),
+        )
+        val ranked = MoreLikeThisRanker.rank(
+            sourceMediaId = 999,
+            type = "ANIME",
+            candidates = candidates,
+            genreAffinities = mapOf("drama" to 5.0),
+            ytieEnabled = true,
+            eraAffinities = mapOf(EraBucket.ERA_2000S to 0.85, EraBucket.MODERN to 0.15),
+        )
+
+        assertEquals(listOf(2, 1, 3), ranked.map { it.item.id })
+        assertNotNull(ranked.first().matchPercent)
+
+        val disabled = MoreLikeThisRanker.rank(
+            sourceMediaId = 999,
+            type = "ANIME",
+            candidates = candidates,
+            genreAffinities = mapOf("drama" to 5.0),
+            ytieEnabled = false,
+            eraAffinities = mapOf(EraBucket.ERA_2000S to 1.0),
+        )
+        assertEquals(listOf(1, 2, 3), disabled.map { it.item.id })
+        assertTrue(disabled.all { it.matchPercent == null })
     }
 }

@@ -38,14 +38,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,93 +55,47 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.domain.feedback.FeedbackRepository
 import eu.kanade.domain.feedback.Reaction
 import eu.kanade.domain.recommendation.service.RecommendationPreferences
-import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.presentation.more.stats.components.WrappedShareSheet
 import eu.kanade.presentation.theme.LocalCinematicAppearance
-import eu.kanade.tachiyomi.ui.home.LocalAnimeRecommendationEngine
 import eu.kanade.tachiyomi.ui.player.StreamLanguage
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
-import eu.kanade.tachiyomi.ui.stats.TasteCardPalette
+import eu.kanade.tachiyomi.ui.stats.EraBucket
+import eu.kanade.tachiyomi.ui.stats.StatsCalculator
 import eu.kanade.tachiyomi.ui.stats.TasteCardRenderer
-import eu.kanade.tachiyomi.util.system.toast
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.launch
-import tachiyomi.domain.entries.anime.interactor.GetLibraryAnime
-import tachiyomi.domain.history.anime.interactor.GetAnimeHistory
+import eu.kanade.tachiyomi.ui.stats.YakusokuWrappedCalculator
+import eu.kanade.tachiyomi.ui.stats.YakusokuWrappedData
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import tachiyomi.presentation.core.util.collectAsState as collectPrefAsState
-
-private data class TasteProfileSummary(
-    val topGenres: List<Pair<String, Float>>,
-    val preferredFormats: List<String>,
-    val completedCount: Int,
-    val libraryCount: Int,
-    val likedCount: Int,
-)
 
 object TasteProfileScreen : Screen {
 
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
-        val context = LocalContext.current
-        val scope = rememberCoroutineScope()
-        val colors = LocalCinematicAppearance.current.colors
+        val appearance = LocalCinematicAppearance.current
+        val colors = appearance.colors
         val playerPreferences = remember { Injekt.get<PlayerPreferences>() }
         val recommendationPreferences = remember { Injekt.get<RecommendationPreferences>() }
         val feedback = remember { Injekt.get<FeedbackRepository>() }
+        val fbState by feedback.state.collectAsState()
 
         val preferredLanguage by playerPreferences.preferredStreamLanguage().collectPrefAsState()
         val showReasons by recommendationPreferences.showPersonalizedReasons().collectPrefAsState()
         var resetConfirmed by remember { mutableStateOf(false) }
-        var isSharingCard by remember { mutableStateOf(false) }
+        var showWrappedSheet by remember { mutableStateOf(false) }
 
-        val summaryFlow = remember(feedback) {
-            val engine = LocalAnimeRecommendationEngine()
-            combine(
-                Injekt.get<GetLibraryAnime>().subscribe(),
-                Injekt.get<GetAnimeHistory>().subscribe(""),
-                feedback.state,
-            ) { entries, history, fbState ->
-                val library = entries.distinctBy { it.id }
-                val taste = engine.buildTasteProfile(
-                    library = library,
-                    history = history,
-                    localAnimeById = library.associate { it.id to it.anime },
-                    feedback = fbState.document.records.values,
-                    remoteModels = fbState.document.remoteModels.filterKeys { it != feedback.deviceId }.values,
-                )
-                val positives = taste.positiveGenreWeights.entries
-                    .filter { it.value > 0.0 }
-                    .sortedByDescending { it.value }
-                    .take(5)
-                val totalWeight = positives.sumOf { it.value }.takeIf { it > 0.0 } ?: 1.0
-                val normalized = positives.map { (genre, weight) ->
-                    genre.replaceFirstChar(Char::titlecase) to (weight / totalWeight).toFloat()
-                }
-                val formats = taste.preferredFormats.entries
-                    .filter { it.value > 0.0 }
-                    .sortedByDescending { it.value }
-                    .take(3)
-                    .map { it.key }
-                val liked = fbState.document.records.values.count { it.reaction == Reaction.LIKE }
-                TasteProfileSummary(
-                    topGenres = normalized,
-                    preferredFormats = formats,
-                    completedCount = taste.completedAnimeIds.size,
-                    libraryCount = library.size,
-                    likedCount = liked,
-                )
-            }.flowOn(Dispatchers.Default)
+        val wrapped by produceState<YakusokuWrappedData?>(null, fbState.document.records.size) {
+            value = runCatching { TasteCardRenderer.loadWrappedData() }.getOrNull()
         }
-        val summary by summaryFlow.collectAsState(initial = null)
+        val likedCount = remember(fbState.document.records) {
+            fbState.document.records.values.count { it.reaction == Reaction.LIKE }
+        }
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(CinematicTokens.Canvas)
+                .background(colors.canvas)
                 .windowInsetsPadding(
                     WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                 ),
@@ -158,14 +111,14 @@ object TasteProfileScreen : Screen {
                     Icon(
                         imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
                         contentDescription = "Back",
-                        tint = CinematicTokens.TextPrimary,
+                        tint = colors.textPrimary,
                     )
                 }
                 Text(
                     text = "Taste profile",
                     style = MaterialTheme.typography.headlineMedium.copy(
                         fontWeight = FontWeight.Bold,
-                        color = CinematicTokens.TextPrimary,
+                        color = colors.textPrimary,
                     ),
                     modifier = Modifier.padding(start = 4.dp),
                 )
@@ -178,19 +131,94 @@ object TasteProfileScreen : Screen {
                     .padding(horizontal = 20.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
+                val currentWrapped = wrapped
+                if (currentWrapped != null) {
+                    Surface(
+                        color = colors.elevatedSurface,
+                        shape = appearance.shapes.card,
+                        border = BorderStroke(1.dp, colors.divider),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Text(
+                                text = "WRAPPED PERSONA",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    color = colors.accentText,
+                                    fontWeight = FontWeight.Bold,
+                                ),
+                            )
+                            Text(
+                                text = currentWrapped.personaTitle,
+                                style = MaterialTheme.typography.headlineSmall.copy(
+                                    color = colors.textPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                ),
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                WrappedMiniStat(
+                                    label = "Watch time",
+                                    value = "${StatsCalculator.formatCount(currentWrapped.animeWatchMinutes.toInt())}m",
+                                    subtext = YakusokuWrappedCalculator.formatMinutesSubtext(
+                                        currentWrapped.animeWatchMinutes,
+                                        currentWrapped.animeWatchMinutesEstimated,
+                                    ),
+                                    modifier = Modifier.weight(1f),
+                                )
+                                WrappedMiniStat(
+                                    label = "Chapters read",
+                                    value = StatsCalculator.formatCount(currentWrapped.chaptersRead),
+                                    subtext = YakusokuWrappedCalculator.formatMinutesSubtext(
+                                        currentWrapped.mangaReadMinutes,
+                                        currentWrapped.mangaReadMinutesEstimated,
+                                    ),
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                WrappedMiniStat(
+                                    label = "Peak rhythm",
+                                    value = currentWrapped.peakWindowLabel,
+                                    subtext = "${currentWrapped.animePercent}% anime · " +
+                                        "${currentWrapped.mangaPercent}% manga",
+                                    modifier = Modifier.weight(1f),
+                                )
+                                WrappedMiniStat(
+                                    label = "Best streak",
+                                    value = "${currentWrapped.longestStreakDays}d",
+                                    subtext = if (currentWrapped.currentStreakDays > 0) {
+                                        "Current ${currentWrapped.currentStreakDays}d"
+                                    } else {
+                                        "${currentWrapped.completionRatePercent}% completion"
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
+                }
+
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
                         text = "User-defined preferences",
-                        style = MaterialTheme.typography.headlineSmall.copy(color = CinematicTokens.TextPrimary),
+                        style = MaterialTheme.typography.headlineSmall.copy(color = colors.textPrimary),
                     )
                     Text(
                         text = "Preferred stream language",
-                        style = MaterialTheme.typography.labelLarge.copy(color = CinematicTokens.TextSecondary),
+                        style = MaterialTheme.typography.labelLarge.copy(color = colors.textSecondary),
                     )
                     Surface(
-                        color = CinematicTokens.Surface,
-                        shape = CinematicTokens.ShapeCard,
-                        border = BorderStroke(1.dp, CinematicTokens.Divider),
+                        color = colors.surface,
+                        shape = appearance.shapes.card,
+                        border = BorderStroke(1.dp, colors.divider),
                     ) {
                         Row(modifier = Modifier.fillMaxWidth()) {
                             listOf(
@@ -204,13 +232,13 @@ object TasteProfileScreen : Screen {
                                         modifier = Modifier
                                             .height(40.dp)
                                             .padding(vertical = 4.dp)
-                                            .background(CinematicTokens.Divider),
+                                            .background(colors.divider),
                                     )
                                 }
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .background(if (selected) CinematicTokens.AccentGold else Color.Transparent)
+                                        .background(if (selected) colors.accent else Color.Transparent)
                                         .clickable(role = Role.RadioButton) {
                                             playerPreferences.preferredStreamLanguage().set(lang)
                                         }
@@ -221,13 +249,7 @@ object TasteProfileScreen : Screen {
                                         text = label,
                                         style = MaterialTheme.typography.labelMedium.copy(
                                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                            color =
-                                            if (selected) {
-                                                CinematicTokens.OnAccent
-                                            } else {
-                                                CinematicTokens
-                                                    .TextSecondary
-                                            },
+                                            color = if (selected) colors.onAccent else colors.textSecondary,
                                         ),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
@@ -246,45 +268,114 @@ object TasteProfileScreen : Screen {
                     ) {
                         Text(
                             text = "Show personalized reasons on Home",
-                            style = MaterialTheme.typography.bodyMedium.copy(color = CinematicTokens.TextPrimary),
+                            style = MaterialTheme.typography.bodyMedium.copy(color = colors.textPrimary),
                             modifier = Modifier.weight(1f).padding(end = 12.dp),
                         )
                         Switch(
                             checked = showReasons,
                             onCheckedChange = { recommendationPreferences.showPersonalizedReasons().set(it) },
                             colors = SwitchDefaults.colors(
-                                checkedThumbColor = CinematicTokens.OnAccent,
-                                checkedTrackColor = CinematicTokens.AccentGold,
-                                uncheckedThumbColor = CinematicTokens.TextSecondary,
-                                uncheckedTrackColor = CinematicTokens.Surface,
+                                checkedThumbColor = colors.onAccent,
+                                checkedTrackColor = colors.accent,
+                                uncheckedThumbColor = colors.textSecondary,
+                                uncheckedTrackColor = colors.surface,
                             ),
                         )
                     }
                 }
 
-                HorizontalDivider(color = CinematicTokens.Divider)
+                HorizontalDivider(color = colors.divider)
 
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Text(
-                        text = "Inferred from library and watch history",
-                        style = MaterialTheme.typography.headlineSmall.copy(color = CinematicTokens.TextPrimary),
+                        text = "Era affinity",
+                        style = MaterialTheme.typography.headlineSmall.copy(color = colors.textPrimary),
                     )
-                    val currentSummary = summary
+                    if (currentWrapped == null) {
+                        Text(
+                            text = "Analyzing release eras...",
+                            style = MaterialTheme.typography.bodyMedium.copy(color = colors.textSecondary),
+                        )
+                    } else if (currentWrapped.eraAffinity.isEmpty) {
+                        Text(
+                            text = "Release era preferences appear as tracked or cached AniList dates are saved.",
+                            style = MaterialTheme.typography.bodyMedium.copy(color = colors.textSecondary),
+                        )
+                    } else {
+                        Text(
+                            text = currentWrapped.eraAffinity.label,
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                color = colors.accentText,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                        )
+                        EraBucket.entries.forEach { bucket ->
+                            val share = currentWrapped.eraAffinity.shares[bucket] ?: 0f
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(
+                                        text = bucket.shortLabel,
+                                        style = MaterialTheme.typography.bodyMedium.copy(color = colors.textPrimary),
+                                    )
+                                    Text(
+                                        text = "${(share * 100f).toInt()}%",
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            color = colors.textSecondary,
+                                            fontFeatureSettings = "tnum",
+                                        ),
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(6.dp)
+                                        .clip(RoundedCornerShape(100))
+                                        .background(colors.divider),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxHeight()
+                                            .fillMaxWidth(share.coerceIn(0f, 1f))
+                                            .background(
+                                                if (bucket == currentWrapped.eraAffinity.dominantEra) {
+                                                    colors.accent
+                                                } else {
+                                                    colors.accent.copy(alpha = 0.55f)
+                                                },
+                                            ),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = colors.divider)
+
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Text(
+                        text = "Inferred from library and history",
+                        style = MaterialTheme.typography.headlineSmall.copy(color = colors.textPrimary),
+                    )
                     when {
-                        currentSummary == null -> {
+                        currentWrapped == null -> {
                             Text(
-                                text = "Analyzing local watch signals...",
-                                style = MaterialTheme.typography.bodyMedium.copy(color = CinematicTokens.TextSecondary),
+                                text = "Analyzing local watch and reading signals...",
+                                style = MaterialTheme.typography.bodyMedium.copy(color = colors.textSecondary),
                             )
                         }
-                        currentSummary.topGenres.isEmpty() -> {
+                        currentWrapped.topGenres.isEmpty() -> {
                             Text(
-                                text = "Your top genre affinities will appear here as you save and watch anime.",
-                                style = MaterialTheme.typography.bodyMedium.copy(color = CinematicTokens.TextSecondary),
+                                text = "Your top genre affinities will appear here as you save, watch, and read " +
+                                    "titles.",
+                                style = MaterialTheme.typography.bodyMedium.copy(color = colors.textSecondary),
                             )
                         }
                         else -> {
-                            currentSummary.topGenres.forEach { (genre, fraction) ->
+                            currentWrapped.topGenres.forEach { (genre, fraction) ->
                                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -293,16 +384,14 @@ object TasteProfileScreen : Screen {
                                     ) {
                                         Text(
                                             text = genre,
-                                            style =
-                                            MaterialTheme.typography.bodyMedium.copy(
-                                                color =
-                                                CinematicTokens.TextPrimary,
+                                            style = MaterialTheme.typography.bodyMedium.copy(
+                                                color = colors.textPrimary,
                                             ),
                                         )
                                         Text(
                                             text = "${(fraction * 100).toInt()}%",
                                             style = MaterialTheme.typography.labelMedium.copy(
-                                                color = CinematicTokens.TextSecondary,
+                                                color = colors.textSecondary,
                                                 fontFeatureSettings = "tnum",
                                             ),
                                         )
@@ -312,31 +401,35 @@ object TasteProfileScreen : Screen {
                                             .fillMaxWidth()
                                             .height(6.dp)
                                             .clip(RoundedCornerShape(100))
-                                            .background(CinematicTokens.Divider),
+                                            .background(colors.divider),
                                     ) {
                                         Box(
                                             modifier = Modifier
                                                 .fillMaxHeight()
                                                 .fillMaxWidth(fraction.coerceIn(0f, 1f))
-                                                .background(CinematicTokens.AccentGold),
+                                                .background(colors.accent),
                                         )
                                     }
                                 }
                             }
-                            if (currentSummary.preferredFormats.isNotEmpty()) {
+                            if (currentWrapped.preferredFormats.isNotEmpty()) {
                                 Text(
-                                    text = "Preferred formats: ${currentSummary.preferredFormats.joinToString(", ")}",
-                                    style =
-                                    MaterialTheme.typography.bodyMedium.copy(color = CinematicTokens.TextSecondary),
+                                    text = "Preferred formats: ${currentWrapped.preferredFormats.joinToString(", ")}",
+                                    style = MaterialTheme.typography.bodyMedium.copy(color = colors.textSecondary),
                                     modifier = Modifier.padding(top = 4.dp),
                                 )
                             }
+                            if (currentWrapped.topCreator != null) {
+                                Text(
+                                    text = "Top creator: ${currentWrapped.topCreator}",
+                                    style = MaterialTheme.typography.bodyMedium.copy(color = colors.textSecondary),
+                                )
+                            }
                             Text(
-                                text =
-                                "${currentSummary.completedCount} completed, ${currentSummary.libraryCount} in " +
-                                    "library, ${currentSummary.likedCount} liked",
+                                text = "${currentWrapped.animeCompleted} anime completed, " +
+                                    "${currentWrapped.mangaCompleted} manga completed, $likedCount liked",
                                 style = MaterialTheme.typography.bodyMedium.copy(
-                                    color = CinematicTokens.TextSecondary,
+                                    color = colors.textSecondary,
                                     fontFeatureSettings = "tnum",
                                 ),
                             )
@@ -345,23 +438,7 @@ object TasteProfileScreen : Screen {
                 }
 
                 Button(
-                    onClick = {
-                        if (!isSharingCard) {
-                            isSharingCard = true
-                            val palette = TasteCardPalette.from(colors)
-                            scope.launch {
-                                try {
-                                    val data = TasteCardRenderer.loadTasteCardData()
-                                    TasteCardRenderer.renderAndShare(context, data, palette)
-                                } catch (_: Exception) {
-                                    context.toast("Could not share Taste Card")
-                                } finally {
-                                    isSharingCard = false
-                                }
-                            }
-                        }
-                    },
-                    enabled = !isSharingCard,
+                    onClick = { showWrappedSheet = true },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = colors.accent,
                         contentColor = colors.onAccent,
@@ -375,7 +452,7 @@ object TasteProfileScreen : Screen {
                         modifier = Modifier.padding(end = 8.dp),
                     )
                     Text(
-                        text = if (isSharingCard) "Rendering Taste Card..." else "Share Taste Card",
+                        text = "Share Taste Card",
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                     )
                 }
@@ -385,13 +462,13 @@ object TasteProfileScreen : Screen {
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(
-                        text = "Boosted/muted genre overrides & theme tags are planned for future updates.",
-                        style = MaterialTheme.typography.bodySmall.copy(color = CinematicTokens.TextSecondary),
+                        text = "All insights stay on your device. Zero cloud sync, zero external analytics.",
+                        style = MaterialTheme.typography.bodySmall.copy(color = colors.textSecondary),
                     )
                     Text(
                         text = if (resetConfirmed) "Dismissed signals reset" else "Reset dismissed signals",
                         style = MaterialTheme.typography.labelLarge.copy(
-                            color = if (resetConfirmed) CinematicTokens.AccentGold else CinematicTokens.TextSecondary,
+                            color = if (resetConfirmed) colors.accentText else colors.textSecondary,
                         ),
                         modifier = Modifier
                             .clickable {
@@ -404,6 +481,54 @@ object TasteProfileScreen : Screen {
 
                 Spacer(Modifier.height(24.dp))
             }
+        }
+
+        if (showWrappedSheet) {
+            WrappedShareSheet(onDismiss = { showWrappedSheet = false })
+        }
+    }
+}
+
+@Composable
+private fun WrappedMiniStat(
+    label: String,
+    value: String,
+    subtext: String,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalCinematicAppearance.current.colors
+    Surface(
+        color = colors.surface,
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, colors.divider),
+        modifier = modifier,
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(color = colors.textSecondary),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    color = colors.textPrimary,
+                    fontWeight = FontWeight.Bold,
+                    fontFeatureSettings = "tnum",
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = subtext,
+                style = MaterialTheme.typography.labelSmall.copy(color = colors.accentText),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

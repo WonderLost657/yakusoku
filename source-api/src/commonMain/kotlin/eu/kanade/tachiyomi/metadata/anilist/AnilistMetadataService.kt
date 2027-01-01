@@ -1209,6 +1209,10 @@ query (${'$'}id: Int, ${'$'}type: MediaType, ${'$'}limit: Int) {
           format
           episodes
           chapters
+          seasonYear
+          startDate {
+            year
+          }
           countryOfOrigin
           isAdult
         }

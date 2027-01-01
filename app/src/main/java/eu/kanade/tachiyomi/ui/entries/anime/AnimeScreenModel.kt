@@ -2197,18 +2197,19 @@ class AnimeScreenModel(
                 )
                 if (rawRecs.isEmpty()) return@launch
                 val ytieEnabled = runCatching { ytiePreferences?.enabled()?.get() ?: false }.getOrDefault(false)
-                val affinities = if (ytieEnabled) {
-                    MoreLikeThisRanker.loadLocalGenreAffinities()
+                val signals = if (ytieEnabled) {
+                    MoreLikeThisRanker.loadLocalTasteSignals()
                 } else {
-                    emptyMap()
+                    eu.kanade.tachiyomi.ui.discovery.LocalTasteSignals()
                 }
                 val ranked = MoreLikeThisRanker.rank(
                     sourceMediaId = anilistId,
                     type = "ANIME",
                     candidates = rawRecs,
-                    genreAffinities = affinities,
+                    genreAffinities = signals.genreAffinities,
                     ytieEnabled = ytieEnabled,
                     limit = 12,
+                    eraAffinities = signals.eraAffinities,
                 )
                 updateSuccessState { currentState ->
                     if (currentState.anime.id == targetAnimeId) {

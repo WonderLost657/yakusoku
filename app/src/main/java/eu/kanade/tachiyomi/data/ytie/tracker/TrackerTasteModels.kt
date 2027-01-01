@@ -37,6 +37,8 @@ data class TrackerTasteEntry(
     val studiosOrAuthors: List<String> = emptyList(),
     val format: String? = null,
     val updatedAtUtcMs: Long? = null,
+    val releaseYear: Int? = null,
+    val countryOfOrigin: String? = null,
 )
 
 @Serializable

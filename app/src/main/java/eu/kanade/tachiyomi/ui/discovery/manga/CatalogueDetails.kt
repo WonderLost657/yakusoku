@@ -571,18 +571,19 @@ internal class CatalogueDetails(private val id: Int) : Screen() {
                         val ytieEnabled = runCatching {
                             Injekt.get<YtiePreferences>().enabled().get()
                         }.getOrDefault(false)
-                        val affinities = if (ytieEnabled) {
-                            MoreLikeThisRanker.loadLocalGenreAffinities()
+                        val signals = if (ytieEnabled) {
+                            MoreLikeThisRanker.loadLocalTasteSignals()
                         } else {
-                            emptyMap()
+                            eu.kanade.tachiyomi.ui.discovery.LocalTasteSignals()
                         }
                         MoreLikeThisRanker.rank(
                             sourceMediaId = media.id,
                             type = "MANGA",
                             candidates = rawRecs,
-                            genreAffinities = affinities,
+                            genreAffinities = signals.genreAffinities,
                             ytieEnabled = ytieEnabled,
                             limit = 12,
+                            eraAffinities = signals.eraAffinities,
                         )
                     }
                 } catch (e: CancellationException) {

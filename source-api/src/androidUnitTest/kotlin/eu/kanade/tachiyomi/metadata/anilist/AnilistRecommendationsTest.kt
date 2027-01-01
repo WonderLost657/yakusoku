@@ -89,6 +89,7 @@ class AnilistRecommendationsTest {
                           "format": "MANGA",
                           "isAdult": false,
                           "averageScore": 84,
+                          "seasonYear": 2016,
                           "title": { "english": "Valid Manga" },
                           "coverImage": { "large": "https://example.com/40.jpg" },
                           "genres": ["Action", "Fantasy"]
@@ -114,6 +115,7 @@ class AnilistRecommendationsTest {
         assertEquals("Valid Manga", first.first().preferredTitle)
         assertEquals(60, first.first().rating)
         assertEquals(84, first.first().averageScore)
+        assertEquals(2016, first.first().seasonYear)
         assertEquals(first, second)
         assertEquals(1, calls.get(), "Expected cached second lookup")
     }

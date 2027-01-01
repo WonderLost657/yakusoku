@@ -463,6 +463,8 @@ class TrackerTasteSyncService(
                 studiosOrAuthors = mergeDistinctIgnoreCase(primary.studiosOrAuthors, secondary.studiosOrAuthors),
                 format = primary.format ?: secondary.format,
                 updatedAtUtcMs = listOfNotNull(primary.updatedAtUtcMs, secondary.updatedAtUtcMs).maxOrNull(),
+                releaseYear = primary.releaseYear ?: secondary.releaseYear,
+                countryOfOrigin = primary.countryOfOrigin ?: secondary.countryOfOrigin,
             )
         }
 

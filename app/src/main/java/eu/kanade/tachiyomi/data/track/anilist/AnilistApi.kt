@@ -600,6 +600,11 @@ class AnilistApi(val client: OkHttpClient, interceptor: AnilistInterceptor) {
                                     |userPreferred
                                 |}
                                 |format
+                                |seasonYear
+                                |startDate {
+                                    |year
+                                |}
+                                |countryOfOrigin
                                 |episodes
                                 |chapters
                                 |genres
@@ -775,6 +780,8 @@ class AnilistApi(val client: OkHttpClient, interceptor: AnilistInterceptor) {
                         studiosOrAuthors = studios,
                         format = media.format?.takeIf { it.isNotBlank() },
                         updatedAtUtcMs = item.updatedAt?.takeIf { it > 0L }?.times(1000L),
+                        releaseYear = media.seasonYear ?: media.startDate?.year,
+                        countryOfOrigin = media.countryOfOrigin?.takeIf { it.isNotBlank() },
                     )
                     val existing = deduped[media.id]
                     if (existing == null || shouldReplaceTasteEntry(existing, entry)) {
@@ -832,11 +839,19 @@ internal data class ALTasteMedia(
     val idMal: Long? = null,
     val title: ALTasteTitle = ALTasteTitle(),
     val format: String? = null,
+    val seasonYear: Int? = null,
+    val startDate: ALTasteFuzzyDate? = null,
+    val countryOfOrigin: String? = null,
     val episodes: Int? = null,
     val chapters: Int? = null,
     val genres: List<String> = emptyList(),
     val tags: List<ALTasteTag> = emptyList(),
     val studios: ALTasteStudios? = null,
+)
+
+@Serializable
+internal data class ALTasteFuzzyDate(
+    val year: Int? = null,
 )
 
 @Serializable
