@@ -23,6 +23,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -36,11 +39,13 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,12 +57,17 @@ import eu.kanade.domain.feedback.FeedbackRepository
 import eu.kanade.domain.feedback.Reaction
 import eu.kanade.domain.recommendation.service.RecommendationPreferences
 import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.presentation.theme.LocalCinematicAppearance
 import eu.kanade.tachiyomi.ui.home.LocalAnimeRecommendationEngine
 import eu.kanade.tachiyomi.ui.player.StreamLanguage
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
+import eu.kanade.tachiyomi.ui.stats.TasteCardPalette
+import eu.kanade.tachiyomi.ui.stats.TasteCardRenderer
+import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.launch
 import tachiyomi.domain.entries.anime.interactor.GetLibraryAnime
 import tachiyomi.domain.history.anime.interactor.GetAnimeHistory
 import uy.kohesive.injekt.Injekt
@@ -77,6 +87,9 @@ object TasteProfileScreen : Screen {
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
+        val context = LocalContext.current
+        val scope = rememberCoroutineScope()
+        val colors = LocalCinematicAppearance.current.colors
         val playerPreferences = remember { Injekt.get<PlayerPreferences>() }
         val recommendationPreferences = remember { Injekt.get<RecommendationPreferences>() }
         val feedback = remember { Injekt.get<FeedbackRepository>() }
@@ -84,6 +97,7 @@ object TasteProfileScreen : Screen {
         val preferredLanguage by playerPreferences.preferredStreamLanguage().collectPrefAsState()
         val showReasons by recommendationPreferences.showPersonalizedReasons().collectPrefAsState()
         var resetConfirmed by remember { mutableStateOf(false) }
+        var isSharingCard by remember { mutableStateOf(false) }
 
         val summaryFlow = remember(feedback) {
             val engine = LocalAnimeRecommendationEngine()
@@ -328,6 +342,42 @@ object TasteProfileScreen : Screen {
                             )
                         }
                     }
+                }
+
+                Button(
+                    onClick = {
+                        if (!isSharingCard) {
+                            isSharingCard = true
+                            val palette = TasteCardPalette.from(colors)
+                            scope.launch {
+                                try {
+                                    val data = TasteCardRenderer.loadTasteCardData()
+                                    TasteCardRenderer.renderAndShare(context, data, palette)
+                                } catch (_: Exception) {
+                                    context.toast("Could not share Taste Card")
+                                } finally {
+                                    isSharingCard = false
+                                }
+                            }
+                        }
+                    },
+                    enabled = !isSharingCard,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.accent,
+                        contentColor = colors.onAccent,
+                    ),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Share,
+                        contentDescription = null,
+                        modifier = Modifier.padding(end = 8.dp),
+                    )
+                    Text(
+                        text = if (isSharingCard) "Rendering Taste Card..." else "Share Taste Card",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    )
                 }
 
                 Column(

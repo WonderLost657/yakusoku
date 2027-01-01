@@ -38,6 +38,7 @@ import eu.kanade.presentation.entries.anime.components.AnilistTrackingEditorDial
 import eu.kanade.presentation.entries.anime.components.AnimeImagesDialog
 import eu.kanade.presentation.entries.components.SetIntervalDialog
 import eu.kanade.presentation.more.settings.screen.player.PlayerSettingsGesturesScreen.SkipIntroLengthDialog
+import eu.kanade.presentation.theme.AdaptiveCoverAccentProvider
 import eu.kanade.presentation.theme.MediaDetailLoadingSkeleton
 import eu.kanade.presentation.util.AssistContentScreen
 import eu.kanade.presentation.util.Screen
@@ -74,6 +75,7 @@ import tachiyomi.domain.items.episode.model.Episode
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.LoadingScreen
+import uy.kohesive.injekt.api.get
 
 class AnimeScreen(
     private val animeId: Long,
@@ -122,103 +124,127 @@ class AnimeScreen(
             }
         }
 
-        AnimeScreen(
-            state = successState,
-            snackbarHostState = screenModel.snackbarHostState,
-            isTabletUi = isTabletUi(),
-            episodeSwipeStartAction = screenModel.episodeSwipeStartAction,
-            episodeSwipeEndAction = screenModel.episodeSwipeEndAction,
-            showNextEpisodeAirTime = screenModel.showNextEpisodeAirTime,
-            alwaysUseExternalPlayer = screenModel.alwaysUseExternalPlayer,
-            navigateUp = navigator::pop,
-            onEpisodeClicked = { episode, alt ->
-                screenModel.onEpisodeListInteracted()
-                scope.launchIO {
-                    if (screenModel.isTorrentEnabled() && successState.source.isSourceForTorrents()) {
-                        TorrentServerService.start()
+        val coverModel = remember(successState.anime, successState.anilistMedia) {
+            if (successState.anime.hasCustomCover(uy.kohesive.injekt.Injekt.get())) {
+                successState.anime
+            } else {
+                successState.anilistMedia?.coverImageUrl ?: successState.anime
+            }
+        }
+        val coverCacheKey =
+            remember(successState.anime.id, successState.anime.thumbnailUrl, successState.anilistMedia?.coverImageUrl) {
+                "anime:${successState.anime.id}:${successState.anilistMedia?.coverImageUrl ?: successState.anime.thumbnailUrl.orEmpty()}"
+            }
+
+        AdaptiveCoverAccentProvider(coverModel = coverModel, coverCacheKey = coverCacheKey) {
+            AnimeScreen(
+                state = successState,
+                snackbarHostState = screenModel.snackbarHostState,
+                isTabletUi = isTabletUi(),
+                episodeSwipeStartAction = screenModel.episodeSwipeStartAction,
+                episodeSwipeEndAction = screenModel.episodeSwipeEndAction,
+                showNextEpisodeAirTime = screenModel.showNextEpisodeAirTime,
+                alwaysUseExternalPlayer = screenModel.alwaysUseExternalPlayer,
+                navigateUp = navigator::pop,
+                onEpisodeClicked = { episode, alt ->
+                    screenModel.onEpisodeListInteracted()
+                    scope.launchIO {
+                        if (screenModel.isTorrentEnabled() && successState.source.isSourceForTorrents()) {
+                            TorrentServerService.start()
+                        }
+                        val extPlayer = screenModel.alwaysUseExternalPlayer != alt
+                        screenModel.onPlaybackInitiatedFromDetails(episode, extPlayer)
+                        openEpisode(context, episode, extPlayer)
                     }
-                    val extPlayer = screenModel.alwaysUseExternalPlayer != alt
-                    screenModel.onPlaybackInitiatedFromDetails(episode, extPlayer)
-                    openEpisode(context, episode, extPlayer)
-                }
-            },
-            onAddToLibraryClicked = {
-                screenModel.toggleFavorite()
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            },
-            onTrackingClicked = {
-                if (!successState.hasLoggedInTrackers) {
-                    navigator.push(SettingsScreen(SettingsScreen.Destination.Tracking))
-                } else {
-                    screenModel.showTrackDialog()
-                }
-            }.takeIf { successState.anime.fetchType == FetchType.Episodes },
-            onTagSearch = { scope.launch { performGenreSearch(navigator, it, screenModel.source!!) } },
-            onFilterButtonClicked = screenModel::showSettingsDialog,
-            onRefresh = screenModel::fetchAllFromSource,
-            onContinueWatching = {
-                scope.launchIO {
-                    val extPlayer = screenModel.alwaysUseExternalPlayer
-                    val nextEp = screenModel.getNextUnseenEpisode()
-                    if (nextEp != null) {
-                        screenModel.onPlaybackInitiatedFromDetails(nextEp, extPlayer)
+                },
+                onAddToLibraryClicked = {
+                    screenModel.toggleFavorite()
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                },
+                onTrackingClicked = {
+                    if (!successState.hasLoggedInTrackers) {
+                        navigator.push(SettingsScreen(SettingsScreen.Destination.Tracking))
+                    } else {
+                        screenModel.showTrackDialog()
                     }
-                    continueWatching(context, nextEp, extPlayer)
-                }
-            },
-            onSearch = { query, global -> scope.launch { performSearch(navigator, query, global) } },
-            onCoverClicked = screenModel::showImagesDialog,
-            onShareClicked = {
-                shareAnime(
-                    context,
-                    screenModel.anime,
-                    screenModel.source,
-                )
-            }.takeIf { isAnimeHttpSource },
-            onEditCategoryClicked = screenModel::showChangeCategoryDialog.takeIf { successState.anime.favorite },
-            onEditFetchIntervalClicked = screenModel::showSetAnimeFetchIntervalDialog.takeIf {
-                successState.anime.favorite
-            },
-            onMigrateClicked = {
-                navigator.push(MigrateAnimeSearchScreen(successState.anime.id))
-            }.takeIf { successState.anime.favorite },
-            changeAnimeSkipIntro = screenModel::showAnimeSkipIntroDialog
-                .takeIf { successState.anime.favorite && successState.anime.fetchType == FetchType.Episodes },
-            onMultiBookmarkClicked = screenModel::bookmarkEpisodes,
-            onMultiFillermarkClicked = screenModel::fillermarkEpisodes,
-            onMultiMarkAsSeenClicked = screenModel::markEpisodesSeen,
-            onMarkPreviousAsSeenClicked = screenModel::markPreviousEpisodeSeen,
-            onEpisodeSwipe = screenModel::episodeSwipe,
-            onEpisodeSelected = screenModel::toggleSelection,
-            onAllEpisodeSelected = screenModel::toggleAllSelection,
-            onInvertSelection = screenModel::invertSelection,
-            onSeasonClicked = {
-                navigator.push(AnimeScreen(it.id))
-            },
-            onContinueWatchingClicked = {
-                scope.launchIO {
-                    val episode = screenModel.getNextUnseenEpisode(it.anime)
-                    episode?.let { ep ->
-                        screenModel.onPlaybackInitiatedFromDetails(ep, screenModel.alwaysUseExternalPlayer)
-                        openEpisode(context, ep, screenModel.alwaysUseExternalPlayer)
+                }.takeIf { successState.anime.fetchType == FetchType.Episodes },
+                onTagSearch = { scope.launch { performGenreSearch(navigator, it, screenModel.source!!) } },
+                onFilterButtonClicked = screenModel::showSettingsDialog,
+                onRefresh = screenModel::fetchAllFromSource,
+                onContinueWatching = {
+                    scope.launchIO {
+                        val extPlayer = screenModel.alwaysUseExternalPlayer
+                        val nextEp = screenModel.getNextUnseenEpisode()
+                        if (nextEp != null) {
+                            screenModel.onPlaybackInitiatedFromDetails(nextEp, extPlayer)
+                        }
+                        continueWatching(context, nextEp, extPlayer)
                     }
-                }
-            },
-            onRelatedAnimeClicked = { relatedAnime ->
-                screenModel.onRelatedAnimeSelected(relatedAnime)
-                navigator.push(AnimeScreen(relatedAnime.id, fromSource = !relatedAnime.favorite))
-            },
-            onRelatedAnimeLongClicked = { relatedAnime ->
-                navigator.push(GlobalAnimeSearchScreen(relatedAnime.title))
-            },
-            relatedAnimeDisplayMode = screenModel.relatedAnimeDisplayMode,
-            onRefreshAnilistTracking = screenModel::refreshAnilistTracking,
-            onEditAnilistTracking = screenModel::openAnilistTrackingEditor,
-            onSelectTab = screenModel::selectTab,
-            onSelectSource = screenModel::selectSource,
-            onSelectProviderCandidate = screenModel::selectProviderCandidate,
-            onSynopsisToggled = screenModel::onSynopsisToggled,
-        )
+                },
+                onSearch = { query, global -> scope.launch { performSearch(navigator, query, global) } },
+                onCoverClicked = screenModel::showImagesDialog,
+                onShareClicked = {
+                    shareAnime(
+                        context,
+                        screenModel.anime,
+                        screenModel.source,
+                    )
+                }.takeIf { isAnimeHttpSource },
+                onEditCategoryClicked = screenModel::showChangeCategoryDialog.takeIf { successState.anime.favorite },
+                onEditFetchIntervalClicked = screenModel::showSetAnimeFetchIntervalDialog.takeIf {
+                    successState.anime.favorite
+                },
+                onMigrateClicked = {
+                    navigator.push(MigrateAnimeSearchScreen(successState.anime.id))
+                }.takeIf { successState.anime.favorite },
+                changeAnimeSkipIntro = screenModel::showAnimeSkipIntroDialog
+                    .takeIf { successState.anime.favorite && successState.anime.fetchType == FetchType.Episodes },
+                onMultiBookmarkClicked = screenModel::bookmarkEpisodes,
+                onMultiFillermarkClicked = screenModel::fillermarkEpisodes,
+                onMultiMarkAsSeenClicked = screenModel::markEpisodesSeen,
+                onMarkPreviousAsSeenClicked = screenModel::markPreviousEpisodeSeen,
+                onEpisodeSwipe = screenModel::episodeSwipe,
+                onEpisodeSelected = screenModel::toggleSelection,
+                onAllEpisodeSelected = screenModel::toggleAllSelection,
+                onInvertSelection = screenModel::invertSelection,
+                onSeasonClicked = {
+                    navigator.push(AnimeScreen(it.id))
+                },
+                onContinueWatchingClicked = {
+                    scope.launchIO {
+                        val episode = screenModel.getNextUnseenEpisode(it.anime)
+                        episode?.let { ep ->
+                            screenModel.onPlaybackInitiatedFromDetails(ep, screenModel.alwaysUseExternalPlayer)
+                            openEpisode(context, ep, screenModel.alwaysUseExternalPlayer)
+                        }
+                    }
+                },
+                onRelatedAnimeClicked = { relatedAnime ->
+                    screenModel.onRelatedAnimeSelected(relatedAnime)
+                    navigator.push(AnimeScreen(relatedAnime.id, fromSource = !relatedAnime.favorite))
+                },
+                onRelatedAnimeLongClicked = { relatedAnime ->
+                    navigator.push(GlobalAnimeSearchScreen(relatedAnime.title))
+                },
+                relatedAnimeDisplayMode = screenModel.relatedAnimeDisplayMode,
+                onRefreshAnilistTracking = screenModel::refreshAnilistTracking,
+                onEditAnilistTracking = screenModel::openAnilistTrackingEditor,
+                onSelectTab = screenModel::selectTab,
+                onSelectSource = screenModel::selectSource,
+                onSelectProviderCandidate = screenModel::selectProviderCandidate,
+                onSynopsisToggled = screenModel::onSynopsisToggled,
+                onMoreLikeThisClicked = { rec ->
+                    scope.launch {
+                        val resolvedId = screenModel.resolveAnimeForRecommendation(rec)
+                        if (resolvedId != null) {
+                            navigator.push(AnimeScreen(resolvedId, fromSource = true))
+                        } else {
+                            navigator.push(GlobalAnimeSearchScreen(rec.preferredTitle))
+                        }
+                    }
+                },
+            )
+        }
 
         val onDismissRequest = {
             screenModel.dismissDialog()

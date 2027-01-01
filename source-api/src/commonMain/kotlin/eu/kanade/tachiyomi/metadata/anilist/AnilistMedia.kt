@@ -383,3 +383,44 @@ fun AnilistContentSenseMediaDto.toContentSenseDomain(): AnilistContentSenseDetai
         relations = domainRelations,
     )
 }
+
+data class AnilistRecommendation(
+    val id: Int,
+    val preferredTitle: String,
+    val coverImageUrl: String?,
+    val genres: List<String> = emptyList(),
+    val averageScore: Int? = null,
+    val format: String? = null,
+    val episodes: Int? = null,
+    val chapters: Int? = null,
+    val countryOfOrigin: String? = null,
+    val type: String? = null,
+    val isAdult: Boolean = false,
+    val rating: Int = 0,
+) : Serializable
+
+fun AnilistRecommendationNodeDto.toDomain(): AnilistRecommendation? {
+    val node = mediaRecommendation ?: return null
+    val title = node.title?.english?.takeIf { it.isNotBlank() }
+        ?: node.title?.romaji?.takeIf { it.isNotBlank() }
+        ?: node.title?.userPreferred?.takeIf { it.isNotBlank() }
+        ?: node.title?.native?.takeIf { it.isNotBlank() }
+        ?: return null
+    val cover = node.coverImage?.extraLarge?.takeIf { it.isNotBlank() }
+        ?: node.coverImage?.large?.takeIf { it.isNotBlank() }
+        ?: node.coverImage?.medium?.takeIf { it.isNotBlank() }
+    return AnilistRecommendation(
+        id = node.id,
+        preferredTitle = title,
+        coverImageUrl = cover,
+        genres = node.genres.orEmpty(),
+        averageScore = node.averageScore,
+        format = node.format,
+        episodes = node.episodes,
+        chapters = node.chapters,
+        countryOfOrigin = node.countryOfOrigin,
+        type = node.type,
+        isAdult = node.isAdult == true,
+        rating = rating ?: 0,
+    )
+}

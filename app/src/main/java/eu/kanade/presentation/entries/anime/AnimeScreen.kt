@@ -116,6 +116,7 @@ import eu.kanade.presentation.entries.components.EntryBottomActionMenu
 import eu.kanade.presentation.entries.components.EntryToolbar
 import eu.kanade.presentation.entries.components.ItemHeader
 import eu.kanade.presentation.entries.components.MissingItemCountListItem
+import eu.kanade.presentation.entries.components.MoreLikeThisShelf
 import eu.kanade.presentation.feedback.AnimeFeedbackButtons
 import eu.kanade.presentation.theme.CinematicCircularProgressIndicator
 import eu.kanade.presentation.theme.rememberContentReplacementMotion
@@ -124,6 +125,7 @@ import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.animesource.ConfigurableAnimeSource
 import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.metadata.anilist.AnilistRecommendation
 import eu.kanade.tachiyomi.source.anime.getNameForAnimeInfo
 import eu.kanade.tachiyomi.ui.browse.anime.extension.ExtensionHubScreen
 import eu.kanade.tachiyomi.ui.browse.anime.extension.details.AnimeSourcePreferencesScreen
@@ -211,6 +213,7 @@ fun AnimeScreen(
     onSelectSource: (Long?) -> Unit = {},
     onSelectProviderCandidate: (SAnime) -> Unit = {},
     onSynopsisToggled: ((Boolean) -> Unit)? = null,
+    onMoreLikeThisClicked: (AnilistRecommendation) -> Unit = {},
 ) {
     val context = LocalContext.current
     val onCopyTagToClipboard: (tag: String) -> Unit = {
@@ -268,6 +271,7 @@ fun AnimeScreen(
             onSelectSource = onSelectSource,
             onSelectProviderCandidate = onSelectProviderCandidate,
             onSynopsisToggled = onSynopsisToggled,
+            onMoreLikeThisClicked = onMoreLikeThisClicked,
         )
     } else {
         AnimeScreenLargeImpl(
@@ -313,6 +317,7 @@ fun AnimeScreen(
             onSelectSource = onSelectSource,
             onSelectProviderCandidate = onSelectProviderCandidate,
             onSynopsisToggled = onSynopsisToggled,
+            onMoreLikeThisClicked = onMoreLikeThisClicked,
         )
     }
 }
@@ -379,6 +384,7 @@ private fun AnimeScreenSmallImpl(
     onSelectSource: (Long?) -> Unit = {},
     onSelectProviderCandidate: (SAnime) -> Unit = {},
     onSynopsisToggled: ((Boolean) -> Unit)? = null,
+    onMoreLikeThisClicked: (AnilistRecommendation) -> Unit = {},
 ) {
     val density = LocalDensity.current
     val offsetGridPaddingPx = with(density) { GRID_PADDING.roundToPx() }
@@ -776,6 +782,20 @@ private fun AnimeScreenSmallImpl(
                             )
                         }
                     }
+
+                    if (state.moreLikeThis.isNotEmpty()) {
+                        item(
+                            key = "more_like_this_section",
+                            contentType = "more_like_this_section",
+                            span = { GridItemSpan(maxLineSpan) },
+                        ) {
+                            MoreLikeThisShelf(
+                                items = state.moreLikeThis,
+                                onItemClick = onMoreLikeThisClicked,
+                                modifier = Modifier.ignorePadding(offsetGridPaddingPx),
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -844,6 +864,7 @@ fun AnimeScreenLargeImpl(
     onSelectSource: (Long?) -> Unit = {},
     onSelectProviderCandidate: (SAnime) -> Unit = {},
     onSynopsisToggled: ((Boolean) -> Unit)? = null,
+    onMoreLikeThisClicked: (AnilistRecommendation) -> Unit = {},
 ) {
     val layoutDirection = LocalLayoutDirection.current
     val density = LocalDensity.current
@@ -1200,6 +1221,20 @@ fun AnimeScreenLargeImpl(
                                         onRelatedClick = onRelatedAnimeClicked,
                                         onRelatedLongClick = onRelatedAnimeLongClicked,
                                         relatedDisplayMode = relatedAnimeDisplayMode,
+                                        modifier = Modifier.ignorePadding(offsetGridPaddingPx),
+                                    )
+                                }
+                            }
+
+                            if (state.moreLikeThis.isNotEmpty()) {
+                                item(
+                                    key = "more_like_this_section",
+                                    contentType = "more_like_this_section",
+                                    span = { GridItemSpan(maxLineSpan) },
+                                ) {
+                                    MoreLikeThisShelf(
+                                        items = state.moreLikeThis,
+                                        onItemClick = onMoreLikeThisClicked,
                                         modifier = Modifier.ignorePadding(offsetGridPaddingPx),
                                     )
                                 }

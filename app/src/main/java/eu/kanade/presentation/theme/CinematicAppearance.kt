@@ -98,6 +98,27 @@ data class CinematicAppearance(
             cornerStyle != CinematicCornerStyle.SOFT ||
             motionStyle != CinematicMotionStyle.FLUID
 
+    fun withAccentOverride(
+        accent: Color,
+        accentText: Color? = null,
+        onAccent: Color? = null,
+    ): CinematicAppearance {
+        val isDark = colors.isDark
+        val resolvedText = accentText ?: if (isDark) {
+            lerp(accent, DarkTokenPalette.textPrimary, 0.30f)
+        } else {
+            lerp(accent, LightTokenPalette.textPrimary, 0.24f)
+        }
+        val resolvedOnAccent = onAccent ?: CoverAccentExtractor.pickContrastingOnAccent(accent)
+        return copy(
+            colors = colors.copy(
+                accent = accent,
+                accentText = resolvedText,
+                onAccent = resolvedOnAccent,
+            ),
+        )
+    }
+
     companion object {
         // Exact Stage 11E dark defaults (byte-for-byte, never affected by activePalette).
         val DefaultColors = CinematicAppearanceColors(

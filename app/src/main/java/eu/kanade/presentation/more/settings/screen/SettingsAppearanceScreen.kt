@@ -181,6 +181,7 @@ object SettingsAppearanceScreen : SearchableSettings {
         val surfacePref = remember(uiPreferences) { uiPreferences.cinematicSurfaceStyle() }
         val cornerPref = remember(uiPreferences) { uiPreferences.cinematicCornerStyle() }
         val motionPref = remember(uiPreferences) { uiPreferences.cinematicMotionStyle() }
+        val adaptiveCoverAccentPref = remember(uiPreferences) { uiPreferences.adaptiveCoverAccent() }
         val animationIntensityPref = remember(uiPreferences) { uiPreferences.animationIntensity() }
         val tabletUiModePref = remember(uiPreferences) { uiPreferences.tabletUiMode() }
         val startScreenPref = remember(uiPreferences) { uiPreferences.startScreen() }
@@ -192,6 +193,7 @@ object SettingsAppearanceScreen : SearchableSettings {
         val surfaceStyle by surfacePref.collectAsState()
         val cornerStyle by cornerPref.collectAsState()
         val motionStyle by motionPref.collectAsState()
+        val adaptiveCoverAccent by adaptiveCoverAccentPref.collectAsState()
         val animationIntensity by animationIntensityPref.collectAsState()
         val tabletUiMode by tabletUiModePref.collectAsState()
         val startScreen by startScreenPref.collectAsState()
@@ -374,6 +376,14 @@ object SettingsAppearanceScreen : SearchableSettings {
                                 onSelect = { cornerPref.set(it) },
                             )
                         }
+                        SettingsRowDivider()
+                        AppearanceSwitchRow(
+                            title = "Adaptive Cover Accent",
+                            subtitle = "Subtly tint anime and manga detail screens from their cover art",
+                            icon = Icons.Outlined.AutoAwesome,
+                            checked = adaptiveCoverAccent,
+                            onCheckedChange = { adaptiveCoverAccentPref.set(it) },
+                        )
                     }
 
                     AppearanceSectionLabel("Motion & Effects")
@@ -592,6 +602,11 @@ object SettingsAppearanceScreen : SearchableSettings {
                         },
                     )
                 },
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = uiPreferences.adaptiveCoverAccent(),
+                    title = "Adaptive Cover Accent",
+                    subtitle = "Subtly tint anime and manga detail screens from their cover art",
+                ),
             ),
         )
     }

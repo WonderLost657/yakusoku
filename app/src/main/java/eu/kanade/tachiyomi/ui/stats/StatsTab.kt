@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -38,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -56,12 +58,15 @@ import eu.kanade.presentation.more.stats.StatsScreenState
 import eu.kanade.presentation.more.stats.components.StatsLoadingSkeleton
 import eu.kanade.presentation.more.stats.components.StatsMediaSwitcher
 import eu.kanade.presentation.theme.CinematicTokens
+import eu.kanade.presentation.theme.LocalCinematicAppearance
 import eu.kanade.presentation.theme.cinematicMotionEnabled
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.data.reading.ReadingStore
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.stats.anime.AnimeStatsScreenModel
 import eu.kanade.tachiyomi.ui.stats.manga.MangaStatsScreenModel
+import eu.kanade.tachiyomi.util.system.toast
+import kotlinx.coroutines.launch
 import mihon.core.designsystem.utils.recommendedContentMaxWidth
 import tachiyomi.domain.behavioursense.model.ReadingKind
 import tachiyomi.domain.behavioursense.model.ReadingObservation
@@ -85,12 +90,15 @@ data object StatsTab : Tab {
     override fun Content() {
         val context = LocalContext.current
         val navigator = LocalNavigator.currentOrThrow
+        val scope = rememberCoroutineScope()
+        val appearanceColors = LocalCinematicAppearance.current.colors
         val animeScreenModel = rememberScreenModel { AnimeStatsScreenModel() }
         val mangaScreenModel = rememberScreenModel { MangaStatsScreenModel() }
         val animeState by animeScreenModel.state.collectAsState()
         val mangaState by mangaScreenModel.state.collectAsState()
 
         var selectedIsManga by rememberSaveable { mutableStateOf(false) }
+        var isSharingCard by remember { mutableStateOf(false) }
 
         val motionEnabled = cinematicMotionEnabled()
         val maxWidth = recommendedContentMaxWidth()
@@ -133,8 +141,39 @@ data object StatsTab : Tab {
                             text = "Statistics",
                             style = CinematicTokens.ScreenHeadingStyle,
                             color = CinematicTokens.TextPrimary,
-                            modifier = Modifier.padding(start = 4.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(start = 4.dp),
                         )
+                        IconButton(
+                            onClick = {
+                                if (!isSharingCard) {
+                                    isSharingCard = true
+                                    val palette = TasteCardPalette.from(appearanceColors)
+                                    scope.launch {
+                                        try {
+                                            val data = TasteCardRenderer.loadTasteCardData()
+                                            TasteCardRenderer.renderAndShare(context, data, palette)
+                                        } catch (_: Exception) {
+                                            context.toast("Could not share Taste Card")
+                                        } finally {
+                                            isSharingCard = false
+                                        }
+                                    }
+                                }
+                            },
+                            enabled = !isSharingCard,
+                            modifier = Modifier.sizeIn(
+                                minWidth = CinematicTokens.ControlTouchTarget,
+                                minHeight = CinematicTokens.ControlTouchTarget,
+                            ),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Share,
+                                contentDescription = "Share Taste Card",
+                                tint = appearanceColors.accentText,
+                            )
+                        }
                     }
 
                     StatsMediaSwitcher(

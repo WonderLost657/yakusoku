@@ -42,6 +42,7 @@ import eu.kanade.tachiyomi.extension.manga.MangaExtensionManager
 import eu.kanade.tachiyomi.extension.manga.model.MangaExtension
 import eu.kanade.tachiyomi.extension.manga.util.MangaExtensionLoader
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
+import eu.kanade.tachiyomi.metadata.anilist.AnilistMetadataService
 import eu.kanade.tachiyomi.metadata.anilist.getAnilistId
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.CatalogueSource
@@ -50,6 +51,8 @@ import eu.kanade.tachiyomi.source.manga.isLocalOrStub
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.online.HttpSource
+import eu.kanade.tachiyomi.ui.discovery.MoreLikeThisRanker
+import eu.kanade.tachiyomi.ui.discovery.RankedRecommendation
 import eu.kanade.tachiyomi.ui.discovery.manga.MangaCatalogRepository
 import eu.kanade.tachiyomi.ui.entries.AdaptiveSourceRanker
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
@@ -315,6 +318,7 @@ class MangaScreenModel(
             // Start observe tracking since it only needs mangaId
             observeTrackers()
             observeAvailableExtensionSources(manga)
+            loadMoreLikeThisRecommendations(manga)
 
             val deferInitialChapterFetch = !manga.isLocal() &&
                 !isFromSource &&
@@ -328,6 +332,53 @@ class MangaScreenModel(
 
             // Initial loading finished
             updateSuccessState { it.copy(isRefreshingData = false) }
+        }
+    }
+
+    private var loadedMoreLikeThisAnilistId: Int? = null
+
+    private fun loadMoreLikeThisRecommendations(targetManga: Manga) {
+        val anilistId = runCatching { targetManga.memo.getAnilistId() }.getOrNull() ?: return
+        if (anilistId <= 0 || loadedMoreLikeThisAnilistId == anilistId) return
+        loadedMoreLikeThisAnilistId = anilistId
+        screenModelScope.launch(ioDispatcher) {
+            try {
+                val service = runCatching { Injekt.get<AnilistMetadataService>() }.getOrNull() ?: return@launch
+                val rawRecs = service.getRecommendations(
+                    mediaId = anilistId,
+                    type = "MANGA",
+                    limit = 16,
+                )
+                if (rawRecs.isEmpty()) return@launch
+                val ytieEnabled = runCatching {
+                    Injekt.get<eu.kanade.tachiyomi.data.ytie.YtiePreferences>().enabled().get()
+                }.getOrDefault(false)
+                val affinities = if (ytieEnabled) {
+                    MoreLikeThisRanker.loadLocalGenreAffinities()
+                } else {
+                    emptyMap()
+                }
+                val ranked = MoreLikeThisRanker.rank(
+                    sourceMediaId = anilistId,
+                    type = "MANGA",
+                    candidates = rawRecs,
+                    genreAffinities = affinities,
+                    ytieEnabled = ytieEnabled,
+                    limit = 12,
+                )
+                updateSuccessState { currentState ->
+                    if (currentState.manga.id == targetManga.id) {
+                        currentState.copy(moreLikeThis = ranked)
+                    } else {
+                        currentState
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                loadedMoreLikeThisAnilistId = null
+                logcat(LogPriority.WARN, e) { "Failed to load manga recommendations for AniList ID $anilistId" }
+            }
         }
     }
 
@@ -2003,6 +2054,7 @@ class MangaScreenModel(
             val manualMatchSourceId: Long? = null,
             val isManualSearching: Boolean = false,
             val manualSearchError: String? = null,
+            val moreLikeThis: List<RankedRecommendation> = emptyList(),
         ) : State {
             val processedChapters by lazy {
                 chapters.applyFilters(manga).toList()

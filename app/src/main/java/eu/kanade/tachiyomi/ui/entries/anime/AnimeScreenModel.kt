@@ -20,6 +20,7 @@ import eu.kanade.domain.entries.anime.interactor.SyncRelatedAnimeWithSource
 import eu.kanade.domain.entries.anime.interactor.UpdateAnime
 import eu.kanade.domain.entries.anime.model.downloadedFilter
 import eu.kanade.domain.entries.anime.model.seasonDownloadedFilter
+import eu.kanade.domain.entries.anime.model.toDomainAnime
 import eu.kanade.domain.items.episode.interactor.SetSeenStatus
 import eu.kanade.domain.items.episode.model.playbackSourceId
 import eu.kanade.domain.source.service.SourcePreferences
@@ -47,9 +48,12 @@ import eu.kanade.tachiyomi.extension.anime.model.AnimeExtension
 import eu.kanade.tachiyomi.extension.anime.util.AnimeExtensionLoader
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMetadataService
+import eu.kanade.tachiyomi.metadata.anilist.AnilistRecommendation
 import eu.kanade.tachiyomi.metadata.anilist.withAnilistId
 import eu.kanade.tachiyomi.source.anime.isLocalOrStub
 import eu.kanade.tachiyomi.source.anime.isSourceForTorrents
+import eu.kanade.tachiyomi.ui.discovery.MoreLikeThisRanker
+import eu.kanade.tachiyomi.ui.discovery.RankedRecommendation
 import eu.kanade.tachiyomi.ui.entries.AdaptiveSourceRanker
 import eu.kanade.tachiyomi.ui.entries.anime.track.AnimeTrackItem
 import eu.kanade.tachiyomi.ui.player.settings.GesturePreferences
@@ -2105,6 +2109,7 @@ class AnimeScreenModel(
                         }
                         if (successState?.anime?.id == targetAnime.id) {
                             refreshAnilistTracking(updatedAnime, force = force)
+                            loadMoreLikeThisRecommendations(targetAnime.id, media.id)
                         }
                     }
                 },
@@ -2173,7 +2178,84 @@ class AnimeScreenModel(
             }
             if (successState?.anime?.id == targetId) {
                 refreshAnilistTracking(updatedAnime, force = true)
+                loadMoreLikeThisRecommendations(targetId, candidate.id)
             }
+        }
+    }
+
+    private var loadedMoreLikeThisAnilistId: Int? = null
+
+    private fun loadMoreLikeThisRecommendations(targetAnimeId: Long, anilistId: Int) {
+        if (anilistId <= 0 || loadedMoreLikeThisAnilistId == anilistId) return
+        loadedMoreLikeThisAnilistId = anilistId
+        screenModelScope.launch(ioDispatcher) {
+            try {
+                val rawRecs = anilistMetadataService.getRecommendations(
+                    mediaId = anilistId,
+                    type = "ANIME",
+                    limit = 16,
+                )
+                if (rawRecs.isEmpty()) return@launch
+                val ytieEnabled = runCatching { ytiePreferences?.enabled()?.get() ?: false }.getOrDefault(false)
+                val affinities = if (ytieEnabled) {
+                    MoreLikeThisRanker.loadLocalGenreAffinities()
+                } else {
+                    emptyMap()
+                }
+                val ranked = MoreLikeThisRanker.rank(
+                    sourceMediaId = anilistId,
+                    type = "ANIME",
+                    candidates = rawRecs,
+                    genreAffinities = affinities,
+                    ytieEnabled = ytieEnabled,
+                    limit = 12,
+                )
+                updateSuccessState { currentState ->
+                    if (currentState.anime.id == targetAnimeId) {
+                        currentState.copy(moreLikeThis = ranked)
+                    } else {
+                        currentState
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                loadedMoreLikeThisAnilistId = null
+                logcat(LogPriority.WARN, e) { "Failed to load anime recommendations for AniList ID $anilistId" }
+            }
+        }
+    }
+
+    suspend fun resolveAnimeForRecommendation(rec: AnilistRecommendation): Long? = withContext(ioDispatcher) {
+        try {
+            val library = runCatching {
+                Injekt.get<tachiyomi.domain.entries.anime.interactor.GetLibraryAnime>().await()
+            }.getOrDefault(emptyList())
+            val match = library.firstOrNull { entry ->
+                entry.anime.getAnilistId() == rec.id ||
+                    entry.anime.title.equals(rec.preferredTitle, ignoreCase = true)
+            }
+            if (match != null) return@withContext match.anime.id
+
+            val sAnime = SAnime.create().apply {
+                url = "anilist_${rec.id}"
+                title = rec.preferredTitle
+                thumbnail_url = rec.coverImageUrl
+                genre = rec.genres.joinToString(", ")
+            }
+            sAnime.withAnilistId(rec.id)
+            val created = Injekt.get<tachiyomi.domain.entries.anime.interactor.NetworkToLocalAnime>()
+                .await(sAnime.toDomainAnime(tachiyomi.source.local.entries.anime.LocalAnimeSource.ID))
+            if (created.getAnilistId() != rec.id) {
+                val updated = created.withAnilistId(rec.id)
+                updateAnime.await(AnimeUpdate(id = created.id, memo = updated.memo))
+            }
+            created.id
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logcat(LogPriority.WARN, e) { "Failed to resolve recommendation ${rec.id}: ${rec.preferredTitle}" }
+            null
         }
     }
 
@@ -2474,6 +2556,7 @@ class AnimeScreenModel(
             val dialog: Dialog? = null,
             val anilistMedia: AnilistMedia? = null,
             val isLoadingAnilist: Boolean = false,
+            val moreLikeThis: List<RankedRecommendation> = emptyList(),
             val anilistTrackingState: AnilistTrackRefreshResult? = null,
             val trackItems: List<AnimeTrackItem> = emptyList(),
             val nextAiringEpisode: Pair<Int, Long> = Pair(

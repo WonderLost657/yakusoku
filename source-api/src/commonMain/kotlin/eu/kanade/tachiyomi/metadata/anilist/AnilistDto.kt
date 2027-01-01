@@ -261,3 +261,31 @@ data class AnilistCharacterNameDto(
     val native: String? = null,
     val alternative: List<String>? = null,
 )
+
+@Serializable
+data class AnilistRecommendationsResponse(
+    val data: AnilistRecommendationsDataDto? = null,
+    val errors: List<AnilistGraphQLError>? = null,
+)
+
+@Serializable
+data class AnilistRecommendationsDataDto(
+    val Media: AnilistRecommendationsMediaDto? = null,
+)
+
+@Serializable
+data class AnilistRecommendationsMediaDto(
+    val id: Int,
+    val recommendations: AnilistRecommendationConnectionDto? = null,
+)
+
+@Serializable
+data class AnilistRecommendationConnectionDto(
+    val nodes: List<AnilistRecommendationNodeDto>? = null,
+)
+
+@Serializable
+data class AnilistRecommendationNodeDto(
+    val rating: Int? = null,
+    val mediaRecommendation: AnilistMediaDto? = null,
+)

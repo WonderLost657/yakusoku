@@ -58,6 +58,8 @@ class UiPreferences(
 
     fun cinematicMotionStyle() = preferenceStore.getEnum("pref_cinematic_motion_style", CinematicMotionStyle.FLUID)
 
+    fun adaptiveCoverAccent() = preferenceStore.getBoolean("pref_adaptive_cover_accent", false)
+
     companion object {
         fun dateFormat(format: String): DateTimeFormatter = when (format) {
             "" -> DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT)

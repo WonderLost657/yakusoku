@@ -49,6 +49,7 @@ import eu.kanade.presentation.entries.EntryScreenItem
 import eu.kanade.presentation.entries.components.EntryBottomActionMenu
 import eu.kanade.presentation.entries.components.EntryToolbar
 import eu.kanade.presentation.entries.components.MissingItemCountListItem
+import eu.kanade.presentation.entries.components.MoreLikeThisShelf
 import eu.kanade.presentation.entries.manga.components.ExpandableMangaDescription
 import eu.kanade.presentation.entries.manga.components.MangaActionRow
 import eu.kanade.presentation.entries.manga.components.MangaChapterListItem
@@ -60,6 +61,7 @@ import eu.kanade.presentation.feedback.AnimeFeedbackButtons
 import eu.kanade.presentation.theme.CinematicTokens
 import eu.kanade.presentation.util.formatChapterNumber
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
+import eu.kanade.tachiyomi.metadata.anilist.AnilistRecommendation
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.manga.getNameForMangaInfo
 import eu.kanade.tachiyomi.source.model.SManga
@@ -129,6 +131,7 @@ fun MangaScreen(
     onSelectManualCandidate: (sourceId: Long, candidate: SManga) -> Unit = { _, _ -> },
     anilistMedia: AnilistMedia? = null,
     feedback: (@Composable () -> Unit)? = null,
+    onMoreLikeThisClicked: (AnilistRecommendation) -> Unit = {},
 ) {
     val context = LocalContext.current
     val onCopyTagToClipboard: (tag: String) -> Unit = {
@@ -178,6 +181,7 @@ fun MangaScreen(
             onSelectManualCandidate = onSelectManualCandidate,
             anilistMedia = anilistMedia,
             feedback = feedback,
+            onMoreLikeThisClicked = onMoreLikeThisClicked,
         )
     } else {
         MangaScreenLargeImpl(
@@ -215,6 +219,7 @@ fun MangaScreen(
             onSelectManualCandidate = onSelectManualCandidate,
             anilistMedia = anilistMedia,
             feedback = feedback,
+            onMoreLikeThisClicked = onMoreLikeThisClicked,
         )
     }
 }
@@ -268,6 +273,7 @@ private fun MangaScreenSmallImpl(
     onSelectManualCandidate: (sourceId: Long, candidate: SManga) -> Unit = { _, _ -> },
     anilistMedia: AnilistMedia? = null,
     feedback: (@Composable () -> Unit)? = null,
+    onMoreLikeThisClicked: (AnilistRecommendation) -> Unit = {},
 ) {
     val chapterListState = rememberLazyListState()
 
@@ -486,6 +492,18 @@ private fun MangaScreenSmallImpl(
                         onChapterSelected = onChapterSelected,
                         onChapterSwipe = onChapterSwipe,
                     )
+
+                    if (state.moreLikeThis.isNotEmpty()) {
+                        item(
+                            key = "more_like_this_section",
+                            contentType = "more_like_this_section",
+                        ) {
+                            MoreLikeThisShelf(
+                                items = state.moreLikeThis,
+                                onItemClick = onMoreLikeThisClicked,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -541,6 +559,7 @@ fun MangaScreenLargeImpl(
     onSelectManualCandidate: (sourceId: Long, candidate: SManga) -> Unit = { _, _ -> },
     anilistMedia: AnilistMedia? = null,
     feedback: (@Composable () -> Unit)? = null,
+    onMoreLikeThisClicked: (AnilistRecommendation) -> Unit = {},
 ) {
     val layoutDirection = LocalLayoutDirection.current
     val density = LocalDensity.current
@@ -740,6 +759,18 @@ fun MangaScreenLargeImpl(
                                 onChapterSelected = onChapterSelected,
                                 onChapterSwipe = onChapterSwipe,
                             )
+
+                            if (state.moreLikeThis.isNotEmpty()) {
+                                item(
+                                    key = "more_like_this_section",
+                                    contentType = "more_like_this_section",
+                                ) {
+                                    MoreLikeThisShelf(
+                                        items = state.moreLikeThis,
+                                        onItemClick = onMoreLikeThisClicked,
+                                    )
+                                }
+                            }
                         }
                     }
                 },

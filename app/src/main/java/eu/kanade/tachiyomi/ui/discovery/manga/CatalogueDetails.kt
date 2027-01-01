@@ -62,6 +62,7 @@ import eu.kanade.presentation.components.NavigatorAdaptiveSheet
 import eu.kanade.presentation.components.relativeDateTimeText
 import eu.kanade.presentation.entries.EntryScreenItem
 import eu.kanade.presentation.entries.components.EntryToolbar
+import eu.kanade.presentation.entries.components.MoreLikeThisShelf
 import eu.kanade.presentation.entries.manga.components.ExpandableMangaDescription
 import eu.kanade.presentation.entries.manga.components.MangaActionRow
 import eu.kanade.presentation.entries.manga.components.MangaChapterListItem
@@ -70,6 +71,7 @@ import eu.kanade.presentation.entries.manga.components.MangaInfoBox
 import eu.kanade.presentation.entries.manga.components.MangaPrimaryReadActionRow
 import eu.kanade.presentation.entries.manga.components.MangaSourcePicker
 import eu.kanade.presentation.feedback.AnimeFeedbackButtons
+import eu.kanade.presentation.theme.AdaptiveCoverAccentProvider
 import eu.kanade.presentation.theme.CinematicCircularProgressIndicator
 import eu.kanade.presentation.theme.CinematicTextButton
 import eu.kanade.presentation.theme.CinematicTokens
@@ -77,8 +79,11 @@ import eu.kanade.presentation.util.Screen
 import eu.kanade.presentation.util.isTabletUi
 import eu.kanade.tachiyomi.data.reading.ReadingStore
 import eu.kanade.tachiyomi.data.track.TrackerManager
+import eu.kanade.tachiyomi.data.ytie.YtiePreferences
 import eu.kanade.tachiyomi.extension.manga.MangaExtensionManager
 import eu.kanade.tachiyomi.metadata.anilist.AnilistMedia
+import eu.kanade.tachiyomi.metadata.anilist.AnilistMetadataService
+import eu.kanade.tachiyomi.metadata.anilist.AnilistRecommendation
 import eu.kanade.tachiyomi.metadata.anilist.getAnilistId
 import eu.kanade.tachiyomi.metadata.anilist.withAnilistId
 import eu.kanade.tachiyomi.network.HttpException
@@ -88,6 +93,8 @@ import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.browse.anime.extension.ExtensionHubScreen
 import eu.kanade.tachiyomi.ui.browse.manga.source.globalsearch.GlobalMangaSearchScreen
+import eu.kanade.tachiyomi.ui.discovery.MoreLikeThisRanker
+import eu.kanade.tachiyomi.ui.discovery.RankedRecommendation
 import eu.kanade.tachiyomi.ui.entries.AdaptiveSourceRanker
 import eu.kanade.tachiyomi.ui.entries.manga.CanonicalMangaMatcher
 import eu.kanade.tachiyomi.ui.entries.manga.MangaAdaptiveSourceSelector
@@ -549,217 +556,259 @@ internal class CatalogueDetails(private val id: Int) : Screen() {
             }
 
             val feedbackTarget = remember(media) { FeedbackTarget.manga(media) }
-
-            UnifiedCatalogueDetailsContent(
-                media = media,
-                displayManga = displayManga,
-                sourceName = sourceName,
-                isFavorite = isFavorite,
-                trackingCount = liveTracks.size,
-                isTabletUi = isTabletUi(),
-                snackbarHostState = snackbarHostState,
-                chapters = sortedChapters,
-                totalChapterCount = liveChapters.size,
-                nextUnreadChapter = nextUnreadChapter,
-                hasAnyReadProgress = hasAnyReadProgress,
-                isSourceResolving = busy || !ready,
-                isChaptersLoading = chaptersLoading,
-                chaptersError = chaptersError,
-                sourceStatusMessage = sourceStatusMessage,
-                hasEligibleSources = eligible.isNotEmpty(),
-                hasFilterActive = unreadOnly,
-                onNavigateUp = navigator::pop,
-                onCoverClick = {
-                    if (activeLocal != null) {
-                        navigator.push(MangaScreen(activeLocal.id, fromSource = true))
-                    }
-                },
-                onSearch = { query, global ->
-                    if (global) navigator.push(GlobalMangaSearchScreen(query))
-                },
-                onTagSearch = { tag -> navigator.push(GlobalMangaSearchScreen(tag)) },
-                onCopyTagToClipboard = { tag ->
-                    if (tag.isNotEmpty()) context.copyToClipboard(tag, tag)
-                },
-                onShareClicked = {
-                    val shareUrl = if (matchedHttpSource != null && matched != null) {
-                        runCatching { matchedHttpSource.getMangaUrl(matched!!.second) }.getOrNull()
-                    } else {
-                        null
-                    } ?: "https://anilist.co/manga/${media.id}"
-                    runCatching {
-                        val intent = shareUrl.toUri().toShareIntent(context, type = "text/plain")
-                        context.startActivity(
-                            Intent.createChooser(intent, context.stringResource(MR.strings.action_share)),
+            val moreLikeThis by produceState<List<RankedRecommendation>>(emptyList(), media.id) {
+                value = try {
+                    val rawRecs = withContext(Dispatchers.IO) {
+                        Injekt.get<AnilistMetadataService>().getRecommendations(
+                            mediaId = media.id,
+                            type = "MANGA",
+                            limit = 16,
                         )
-                    }.onFailure { context.toast(it.message) }
-                },
-                onRefresh = {
-                    if (matched != null) {
-                        chapterRetry++
+                    }
+                    if (rawRecs.isEmpty()) {
+                        emptyList()
                     } else {
-                        attempt++
-                    }
-                },
-                onToggleSort = { sortDescending = !sortDescending },
-                onToggleFilter = { unreadOnly = !unreadOnly },
-                onPrimaryAction = {
-                    when {
-                        nextUnreadChapter != null -> {
-                            context.startActivity(
-                                ReaderActivity.newIntent(context, nextUnreadChapter.mangaId, nextUnreadChapter.id),
-                            )
-                        }
-                        matched == null && eligible.isEmpty() -> {
-                            navigator.push(ExtensionHubScreen(true))
-                        }
-                        matched == null -> {
-                            openSourceSheetRequest++
-                        }
-                        chaptersError != null -> {
-                            chapterRetry++
-                        }
-                        else -> {
-                            openSourceSheetRequest++
-                        }
-                    }
-                },
-                onAddToLibraryClicked = {
-                    if (!store.hasCurrentOwner()) return@UnifiedCatalogueDetailsContent
-                    val currentLocal = activeLocal
-                    if (currentLocal != null) {
-                        val nextFav = !currentLocal.favorite
-                        scope.launch(Dispatchers.IO) {
-                            Injekt.get<UpdateManga>().await(
-                                MangaUpdate(
-                                    id = currentLocal.id,
-                                    favorite = nextFav,
-                                ),
-                            )
-                        }
-                    }
-                    bookmarks.set(
-                        if (savedBookmark ==
-                            null
-                        ) {
-                            saved + "${media.id}:${media.preferredTitle}"
+                        val ytieEnabled = runCatching {
+                            Injekt.get<YtiePreferences>().enabled().get()
+                        }.getOrDefault(false)
+                        val affinities = if (ytieEnabled) {
+                            MoreLikeThisRanker.loadLocalGenreAffinities()
                         } else {
-                            saved - savedBookmark
-                        },
-                    )
-                },
-                onTrackingClicked = {
-                    val currentLocal = activeLocal
-                    when {
-                        currentLocal == null -> {
-                            scope.launch {
-                                snackbarHostState.showSnackbar("Select a reading source to enable tracking.")
+                            emptyMap()
+                        }
+                        MoreLikeThisRanker.rank(
+                            sourceMediaId = media.id,
+                            type = "MANGA",
+                            candidates = rawRecs,
+                            genreAffinities = affinities,
+                            ytieEnabled = ytieEnabled,
+                            limit = 12,
+                        )
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    emptyList()
+                }
+            }
+            val coverCacheKey = remember(media.id, media.coverImageUrl) {
+                "catalogue:${media.id}:${media.coverImageUrl.orEmpty()}"
+            }
+
+            AdaptiveCoverAccentProvider(coverModel = media.coverImageUrl, coverCacheKey = coverCacheKey) {
+                UnifiedCatalogueDetailsContent(
+                    media = media,
+                    displayManga = displayManga,
+                    sourceName = sourceName,
+                    isFavorite = isFavorite,
+                    trackingCount = liveTracks.size,
+                    isTabletUi = isTabletUi(),
+                    snackbarHostState = snackbarHostState,
+                    chapters = sortedChapters,
+                    totalChapterCount = liveChapters.size,
+                    nextUnreadChapter = nextUnreadChapter,
+                    hasAnyReadProgress = hasAnyReadProgress,
+                    isSourceResolving = busy || !ready,
+                    isChaptersLoading = chaptersLoading,
+                    chaptersError = chaptersError,
+                    sourceStatusMessage = sourceStatusMessage,
+                    hasEligibleSources = eligible.isNotEmpty(),
+                    hasFilterActive = unreadOnly,
+                    moreLikeThis = moreLikeThis,
+                    onNavigateUp = navigator::pop,
+                    onCoverClick = {
+                        if (activeLocal != null) {
+                            navigator.push(MangaScreen(activeLocal.id, fromSource = true))
+                        }
+                    },
+                    onSearch = { query, global ->
+                        if (global) navigator.push(GlobalMangaSearchScreen(query))
+                    },
+                    onTagSearch = { tag -> navigator.push(GlobalMangaSearchScreen(tag)) },
+                    onCopyTagToClipboard = { tag ->
+                        if (tag.isNotEmpty()) context.copyToClipboard(tag, tag)
+                    },
+                    onShareClicked = {
+                        val shareUrl = if (matchedHttpSource != null && matched != null) {
+                            runCatching { matchedHttpSource.getMangaUrl(matched!!.second) }.getOrNull()
+                        } else {
+                            null
+                        } ?: "https://anilist.co/manga/${media.id}"
+                        runCatching {
+                            val intent = shareUrl.toUri().toShareIntent(context, type = "text/plain")
+                            context.startActivity(
+                                Intent.createChooser(intent, context.stringResource(MR.strings.action_share)),
+                            )
+                        }.onFailure { context.toast(it.message) }
+                    },
+                    onRefresh = {
+                        if (matched != null) {
+                            chapterRetry++
+                        } else {
+                            attempt++
+                        }
+                    },
+                    onToggleSort = { sortDescending = !sortDescending },
+                    onToggleFilter = { unreadOnly = !unreadOnly },
+                    onPrimaryAction = {
+                        when {
+                            nextUnreadChapter != null -> {
+                                context.startActivity(
+                                    ReaderActivity.newIntent(context, nextUnreadChapter.mangaId, nextUnreadChapter.id),
+                                )
+                            }
+                            matched == null && eligible.isEmpty() -> {
+                                navigator.push(ExtensionHubScreen(true))
+                            }
+                            matched == null -> {
+                                openSourceSheetRequest++
+                            }
+                            chaptersError != null -> {
+                                chapterRetry++
+                            }
+                            else -> {
+                                openSourceSheetRequest++
                             }
                         }
-                        !hasLoggedInTrackers -> navigator.push(SettingsScreen(SettingsScreen.Destination.Tracking))
-                        else -> showTrackSheet = true
-                    }
-                },
-                onOpenExtensionHub = { navigator.push(ExtensionHubScreen(true)) },
-                onRetryChapters = { chapterRetry++ },
-                onSwitchSource = { openSourceSheetRequest++ },
-                onChapterClicked = { chapter ->
-                    context.startActivity(ReaderActivity.newIntent(context, chapter.mangaId, chapter.id))
-                },
-                onRelationClicked = { relationId -> navigator.push(CatalogueDetails(relationId)) },
-                feedback = { AnimeFeedbackButtons(feedbackTarget) },
-                sourcePickerSlot = {
-                    if (eligible.isNotEmpty()) {
-                        MangaSourcePicker(
-                            selectedSourceId = choice.takeIf { it != -1L } ?: matchedSource?.id,
-                            availableSources = eligible,
-                            mangaTitle = media.preferredTitle,
-                            fallbackSourceName = matchedSource?.name ?: "None selected",
-                            resetLabel = "Clear manual choice",
-                            isAutoSelected = isAutoSelectedSource,
-                            isLoading = busy,
-                            errorText = if (!busy && matched == null && manualSourceId != null) message else null,
-                            manualCandidates = manualCandidates,
-                            manualSourceId = manualSourceId,
-                            isManualSearching = isManualSearching,
-                            manualSearchError = manualSearchError,
-                            openRequestKey = openSourceSheetRequest,
-                            onSourceSelected = { selectedId ->
-                                if (store.hasCurrentOwner()) {
-                                    manualBinding = null
-                                    matched = null
-                                    matchedIsPersistedBound = false
-                                    isAutoSelectedSource = false
-                                    localManga = null
-                                    chaptersError = null
-                                    choice = selectedId ?: -1L
-                                    attempt++
-                                    if (!incognito) {
-                                        if (selectedId == null) manual.delete() else manual.set(selectedId)
-                                    }
-                                }
-                            },
-                            onSearchManualCandidates = { srcId, query ->
-                                val source = eligible.find { it.id == srcId } ?: return@MangaSourcePicker
-                                val trimmed = query.trim()
-                                if (trimmed.isEmpty()) return@MangaSourcePicker
-                                manualSearchJob?.cancel()
-                                manualSourceId = srcId
-                                isManualSearching = true
-                                manualSearchError = null
-                                manualSearchJob = scope.launch {
-                                    try {
-                                        val page = withContext(Dispatchers.IO) {
-                                            withTimeoutOrNull(8_000) {
-                                                source.getSearchManga(1, trimmed, source.getFilterList())
-                                            }
-                                        }
-                                        if (page == null) {
-                                            manualCandidates = emptyList()
-                                            manualSearchError = "Search timed out. Try another query."
-                                        } else {
-                                            manualCandidates = page.mangas
-                                                .filter { it.url.isNotBlank() && it.title.isNotBlank() }
-                                                .distinctBy { it.url }
-                                        }
-                                    } catch (e: CancellationException) {
-                                        throw e
-                                    } catch (e: LinkageError) {
-                                        logcat(LogPriority.ERROR, e) {
-                                            "Manual source search linkage error on ${source.name} (${source.id})"
-                                        }
-                                        manualCandidates = emptyList()
-                                        manualSearchError = "${source.name} is incompatible with this app build."
-                                    } catch (_: Exception) {
-                                        manualCandidates = emptyList()
-                                        manualSearchError = "Source search failed. Try again."
-                                    } finally {
-                                        isManualSearching = false
-                                    }
-                                }
-                            },
-                            onSelectManualCandidate = { srcId, candidate ->
-                                if (!store.hasCurrentOwner()) return@MangaSourcePicker
-                                val source = eligible.find { it.id == srcId } ?: return@MangaSourcePicker
-                                manualBinding = srcId to candidate
-                                localManga = null
-                                chaptersError = null
-                                choice = srcId
-                                isAutoSelectedSource = false
-                                matchedIsPersistedBound = false
-                                matched = source to candidate
-                                manualCandidates = emptyList()
-                                manualSourceId = null
-                                manualSearchError = null
-                                if (!incognito) {
-                                    manual.set(srcId)
-                                    prefs.catalogueMangaProviderUrl(media.id, srcId).set(candidate.url)
-                                }
+                    },
+                    onAddToLibraryClicked = {
+                        if (!store.hasCurrentOwner()) return@UnifiedCatalogueDetailsContent
+                        val currentLocal = activeLocal
+                        if (currentLocal != null) {
+                            val nextFav = !currentLocal.favorite
+                            scope.launch(Dispatchers.IO) {
+                                Injekt.get<UpdateManga>().await(
+                                    MangaUpdate(
+                                        id = currentLocal.id,
+                                        favorite = nextFav,
+                                    ),
+                                )
+                            }
+                        }
+                        bookmarks.set(
+                            if (savedBookmark ==
+                                null
+                            ) {
+                                saved + "${media.id}:${media.preferredTitle}"
+                            } else {
+                                saved - savedBookmark
                             },
                         )
-                    }
-                },
-            )
+                    },
+                    onTrackingClicked = {
+                        val currentLocal = activeLocal
+                        when {
+                            currentLocal == null -> {
+                                scope.launch {
+                                    snackbarHostState.showSnackbar("Select a reading source to enable tracking.")
+                                }
+                            }
+                            !hasLoggedInTrackers -> navigator.push(SettingsScreen(SettingsScreen.Destination.Tracking))
+                            else -> showTrackSheet = true
+                        }
+                    },
+                    onOpenExtensionHub = { navigator.push(ExtensionHubScreen(true)) },
+                    onRetryChapters = { chapterRetry++ },
+                    onSwitchSource = { openSourceSheetRequest++ },
+                    onChapterClicked = { chapter ->
+                        context.startActivity(ReaderActivity.newIntent(context, chapter.mangaId, chapter.id))
+                    },
+                    onRelationClicked = { relationId -> navigator.push(CatalogueDetails(relationId)) },
+                    onMoreLikeThisClicked = { rec -> navigator.push(CatalogueDetails(rec.id)) },
+                    feedback = { AnimeFeedbackButtons(feedbackTarget) },
+                    sourcePickerSlot = {
+                        if (eligible.isNotEmpty()) {
+                            MangaSourcePicker(
+                                selectedSourceId = choice.takeIf { it != -1L } ?: matchedSource?.id,
+                                availableSources = eligible,
+                                mangaTitle = media.preferredTitle,
+                                fallbackSourceName = matchedSource?.name ?: "None selected",
+                                resetLabel = "Clear manual choice",
+                                isAutoSelected = isAutoSelectedSource,
+                                isLoading = busy,
+                                errorText = if (!busy && matched == null && manualSourceId != null) message else null,
+                                manualCandidates = manualCandidates,
+                                manualSourceId = manualSourceId,
+                                isManualSearching = isManualSearching,
+                                manualSearchError = manualSearchError,
+                                openRequestKey = openSourceSheetRequest,
+                                onSourceSelected = { selectedId ->
+                                    if (store.hasCurrentOwner()) {
+                                        manualBinding = null
+                                        matched = null
+                                        matchedIsPersistedBound = false
+                                        isAutoSelectedSource = false
+                                        localManga = null
+                                        chaptersError = null
+                                        choice = selectedId ?: -1L
+                                        attempt++
+                                        if (!incognito) {
+                                            if (selectedId == null) manual.delete() else manual.set(selectedId)
+                                        }
+                                    }
+                                },
+                                onSearchManualCandidates = { srcId, query ->
+                                    val source = eligible.find { it.id == srcId } ?: return@MangaSourcePicker
+                                    val trimmed = query.trim()
+                                    if (trimmed.isEmpty()) return@MangaSourcePicker
+                                    manualSearchJob?.cancel()
+                                    manualSourceId = srcId
+                                    isManualSearching = true
+                                    manualSearchError = null
+                                    manualSearchJob = scope.launch {
+                                        try {
+                                            val page = withContext(Dispatchers.IO) {
+                                                withTimeoutOrNull(8_000) {
+                                                    source.getSearchManga(1, trimmed, source.getFilterList())
+                                                }
+                                            }
+                                            if (page == null) {
+                                                manualCandidates = emptyList()
+                                                manualSearchError = "Search timed out. Try another query."
+                                            } else {
+                                                manualCandidates = page.mangas
+                                                    .filter { it.url.isNotBlank() && it.title.isNotBlank() }
+                                                    .distinctBy { it.url }
+                                            }
+                                        } catch (e: CancellationException) {
+                                            throw e
+                                        } catch (e: LinkageError) {
+                                            logcat(LogPriority.ERROR, e) {
+                                                "Manual source search linkage error on ${source.name} (${source.id})"
+                                            }
+                                            manualCandidates = emptyList()
+                                            manualSearchError = "${source.name} is incompatible with this app build."
+                                        } catch (_: Exception) {
+                                            manualCandidates = emptyList()
+                                            manualSearchError = "Source search failed. Try again."
+                                        } finally {
+                                            isManualSearching = false
+                                        }
+                                    }
+                                },
+                                onSelectManualCandidate = { srcId, candidate ->
+                                    if (!store.hasCurrentOwner()) return@MangaSourcePicker
+                                    val source = eligible.find { it.id == srcId } ?: return@MangaSourcePicker
+                                    manualBinding = srcId to candidate
+                                    localManga = null
+                                    chaptersError = null
+                                    choice = srcId
+                                    isAutoSelectedSource = false
+                                    matchedIsPersistedBound = false
+                                    matched = source to candidate
+                                    manualCandidates = emptyList()
+                                    manualSourceId = null
+                                    manualSearchError = null
+                                    if (!incognito) {
+                                        manual.set(srcId)
+                                        prefs.catalogueMangaProviderUrl(media.id, srcId).set(candidate.url)
+                                    }
+                                },
+                            )
+                        }
+                    },
+                )
+            }
 
             if (showTrackSheet && activeLocal != null) {
                 NavigatorAdaptiveSheet(
@@ -814,6 +863,8 @@ internal fun UnifiedCatalogueDetailsContent(
     feedback: @Composable () -> Unit,
     sourcePickerSlot: @Composable () -> Unit,
     onSwitchSource: () -> Unit = onPrimaryAction,
+    moreLikeThis: List<RankedRecommendation> = emptyList(),
+    onMoreLikeThisClicked: (AnilistRecommendation) -> Unit = {},
 ) {
     val listState = rememberLazyListState()
     val layoutDirection = LocalLayoutDirection.current
@@ -1077,6 +1128,15 @@ internal fun UnifiedCatalogueDetailsContent(
                             modifier = Modifier.padding(start = 12.dp),
                         )
                     }
+                }
+            }
+
+            if (moreLikeThis.isNotEmpty()) {
+                item(key = "catalogue_more_like_this", contentType = "catalogue_more_like_this") {
+                    MoreLikeThisShelf(
+                        items = moreLikeThis,
+                        onItemClick = onMoreLikeThisClicked,
+                    )
                 }
             }
         }

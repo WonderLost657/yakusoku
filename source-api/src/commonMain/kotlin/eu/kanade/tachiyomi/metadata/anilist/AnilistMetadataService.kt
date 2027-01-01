@@ -83,6 +83,7 @@ open class AnilistMetadataService(
     private val mangaSearchCache = SimpleLruCache<String, Pair<Long, List<AnilistMedia>>>(searchCacheSize)
     private val mangaDetailsCache = SimpleLruCache<Int, AnilistMedia>(detailsCacheSize)
     private val mangaCuratedCache = SimpleLruCache<String, Pair<Long, List<AnilistMedia>>>(curatedCacheSize)
+    private val recommendationsCache = SimpleLruCache<String, List<AnilistRecommendation>>(curatedCacheSize)
 
     suspend fun getCuratedAnime(
         sort: List<String> = listOf("TRENDING_DESC", "POPULARITY_DESC"),
@@ -448,6 +449,74 @@ open class AnilistMetadataService(
         mangaSearchCache.clear()
         mangaDetailsCache.clear()
         mangaCuratedCache.clear()
+        recommendationsCache.clear()
+    }
+
+    open suspend fun getRecommendations(
+        mediaId: Int,
+        type: String,
+        limit: Int = 16,
+    ): List<AnilistRecommendation> {
+        val normalizedType = type.trim().uppercase()
+        if (mediaId <= 0 || limit <= 0 || normalizedType !in setOf("ANIME", "MANGA")) {
+            return emptyList()
+        }
+        val cacheKey = "$normalizedType:$mediaId:$limit"
+        recommendationsCache[cacheKey]?.let { return it }
+
+        val variables = buildJsonObject {
+            put("id", JsonPrimitive(mediaId))
+            put("type", JsonPrimitive(normalizedType))
+            put("limit", JsonPrimitive(limit))
+        }
+        val requestPayload = AnilistGraphQLRequest(
+            query = RECOMMENDATIONS_QUERY,
+            variables = variables,
+        )
+        val requestBody = json.encodeToString(AnilistGraphQLRequest.serializer(), requestPayload)
+            .toRequestBody(MEDIA_TYPE_JSON)
+        val request = POST(
+            url = apiUrl,
+            headers = headers.newBuilder()
+                .set("Content-Type", "application/json")
+                .set("Accept", "application/json")
+                .build(),
+            body = requestBody,
+        )
+
+        val response = client.newCall(request).await()
+        if (response.code == 429) {
+            val retryAfter = response.header("Retry-After")?.toLongOrNull()
+            response.close()
+            throw AnilistRateLimitException(retryAfterSeconds = retryAfter)
+        }
+
+        val bodyString = response.body.string()
+        if (!response.isSuccessful) {
+            val errorResponse = runCatching {
+                json.decodeFromString<AnilistRecommendationsResponse>(bodyString)
+            }.getOrNull()
+            if (!errorResponse?.errors.isNullOrEmpty()) {
+                throw AnilistGraphQLException(errorResponse.errors)
+            }
+            throw HttpException(response.code)
+        }
+
+        val parsed = json.decodeFromString<AnilistRecommendationsResponse>(bodyString)
+        if (!parsed.errors.isNullOrEmpty()) {
+            throw AnilistGraphQLException(parsed.errors)
+        }
+
+        val results = parsed.data?.Media?.recommendations?.nodes.orEmpty()
+            .mapNotNull { it.toDomain() }
+            .filter { rec ->
+                !rec.isAdult &&
+                    rec.id != mediaId &&
+                    (normalizedType != "MANGA" || !rec.format.equals("NOVEL", ignoreCase = true))
+            }
+            .distinctBy { it.id }
+        recommendationsCache.put(cacheKey, results)
+        return results
     }
 
     open suspend fun getCuratedManga(
@@ -1110,6 +1179,41 @@ $MANGA_SUMMARY_FIELDS
 query (${'$'}id: Int) {
   Media(id: ${'$'}id, type: MANGA) {
 $MANGA_SUMMARY_FIELDS
+  }
+}
+"""
+
+        const val RECOMMENDATIONS_QUERY = """
+query (${'$'}id: Int, ${'$'}type: MediaType, ${'$'}limit: Int) {
+  Media(id: ${'$'}id, type: ${'$'}type) {
+    id
+    recommendations(sort: RATING_DESC, perPage: ${'$'}limit) {
+      nodes {
+        rating
+        mediaRecommendation {
+          id
+          type
+          title {
+            english
+            romaji
+            userPreferred
+            native
+          }
+          coverImage {
+            extraLarge
+            large
+            medium
+          }
+          genres
+          averageScore
+          format
+          episodes
+          chapters
+          countryOfOrigin
+          isAdult
+        }
+      }
+    }
   }
 }
 """
